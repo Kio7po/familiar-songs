@@ -89,10 +89,11 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `common`: all the mod's logic and assets, compiled against vanilla Minecraft only (Mojang mappings, through ModDevGradle's NeoForm mode). It cannot use Fabric or NeoForge classes.
 - `fabric` / `neoforge`: only the entry point that registers the config and forwards the loader's events. The common sources are compiled into each loader's jar, so each jar is a complete mod: `familiar-songs-fabric-<version>.jar`, `familiar-songs-neoforge-<version>.jar`.
 - Build conventions are in `buildSrc` (`multiloader-common`, `multiloader-loader`), based on the community MultiLoader-Template (branch 1.21.1), without its Parchment, Mixin and publishing parts (not used).
-- No client code yet, so the Fabric client entry point (it was empty) and Fabric's split client/server source sets were removed. How client code is split will be decided with increment 3. (Decision taken by Claude)
+- No client code yet, so the Fabric client entry point (it was empty) and Fabric's split client/server source sets were removed. How client code is split will be decided with increment 3.
 
 ### Events
-`ServerEvents` (common) is the only place that says what runs on each event and in which order. The loaders call it and do nothing else. (Decision taken by Claude)
+`ServerEvents` (common) is the only place that says what runs on each event and in which order. The loaders call it and do nothing else.
+It is a fixed list on purpose: its only users are the mod's own modules, and the order matters (on each tick, `EntityTracker` runs before `SummonService`). An event bus inside `common` would move the same list to an init method and hide the order. To revisit if the list grows hard to read, or if other mods need events from us (those would be our own events, such as "entity summoned", added as an API).
 
 | `ServerEvents` | Fabric | NeoForge |
 |---|---|---|
@@ -114,7 +115,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Game tests
 - The tests are in `common` and use only vanilla's game test API. They run on both loaders: `./gradlew :fabric:runGametest` and `./gradlew :neoforge:runGameTestServer` (each with its own world in `<loader>/build/gametest`).
 - They use our own empty 8×8×8 structure, `familiarsongs_gametest:empty` (Fabric's `EMPTY_STRUCTURE` is Fabric-only).
-- Fabric uses a test's `template` as the full structure name. NeoForge prefixes it (`minecraft:<class>.<template>`) unless the test has NeoForge-only annotations. So on NeoForge the tests are registered through a vanilla `@GameTestGenerator` in the NeoForge test mod (`FamiliarSongsGameTestsNeoForge`), which reads the same `@GameTest` methods and builds them the way Fabric does. (Decision taken by Claude)
+- Fabric uses a test's `template` as the full structure name. NeoForge prefixes it (`minecraft:<class>.<template>`) unless the test has NeoForge-only annotations. So on NeoForge the tests are registered through a vanilla `@GameTestGenerator` in the NeoForge test mod (`FamiliarSongsGameTestsNeoForge`), which reads the same `@GameTest` methods and builds them the way Fabric does.
 - New test classes must be added in two places: Fabric's test `fabric.mod.json` and `FamiliarSongsGameTestsNeoForge.TEST_CLASSES`.
 
 ## Design rules (all increments)
