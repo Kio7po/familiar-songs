@@ -1,8 +1,18 @@
 pluginManagement {
     repositories {
-        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
-        mavenCentral()
         gradlePluginPortal()
+        mavenCentral()
+        exclusiveContent {
+            forRepository { maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' } }
+            filter {
+                includeGroupAndSubgroups('net.fabricmc')
+                includeGroup('fabric-loom')
+            }
+        }
     }
 }
+
 rootProject.name = 'familiar-songs'
+include('common')
+include('fabric')
+include('neoforge')

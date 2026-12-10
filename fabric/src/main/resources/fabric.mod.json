@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "Link your tamed animals to an ocarina melody and summon them from anywhere.",
+  "authors": [],
+  "license": "TBD",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.kio7po.familiarsongs.fabric.FamiliarSongsFabric"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*",
+    "forgeconfigapiport": "*"
+  }
+}

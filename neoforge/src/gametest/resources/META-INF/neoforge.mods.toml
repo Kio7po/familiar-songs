@@ -1,0 +1,15 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "TBD"
+
+[[mods]]
+modId = "${mod_id}_gametest"
+version = "1.0.0"
+displayName = "${mod_name} Game Tests"
+
+[[dependencies.${mod_id}_gametest]]
+modId = "${mod_id}"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"

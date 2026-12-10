@@ -83,6 +83,40 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Not covered by automated tests
 - Delivery of queued notices at login. The queue itself is tested, but a mock player cannot log out and back in with the same UUID.
 
+## Multi-loader (v0.3.0)
+
+### Layout
+- `common`: all the mod's logic and assets, compiled against vanilla Minecraft only (Mojang mappings, through ModDevGradle's NeoForm mode). It cannot use Fabric or NeoForge classes.
+- `fabric` / `neoforge`: only the entry point that registers the config and forwards the loader's events. The common sources are compiled into each loader's jar, so each jar is a complete mod: `familiar-songs-fabric-<version>.jar`, `familiar-songs-neoforge-<version>.jar`.
+- Build conventions are in `buildSrc` (`multiloader-common`, `multiloader-loader`), based on the community MultiLoader-Template (branch 1.21.1), without its Parchment, Mixin and publishing parts (not used).
+- No client code yet, so the Fabric client entry point (it was empty) and Fabric's split client/server source sets were removed. How client code is split will be decided with increment 3. (Decision taken by Claude)
+
+### Events
+`ServerEvents` (common) is the only place that says what runs on each event and in which order. The loaders call it and do nothing else. (Decision taken by Claude)
+
+| `ServerEvents` | Fabric | NeoForge |
+|---|---|---|
+| `onEntityLoad` | `ServerEntityEvents.ENTITY_LOAD` | `EntityJoinLevelEvent` (server side, not cancelled) |
+| `onEntityUnload` | `ServerEntityEvents.ENTITY_UNLOAD` | `EntityLeaveLevelEvent` (server side) |
+| `onServerTick` | `ServerTickEvents.END_SERVER_TICK` | `ServerTickEvent.Post` |
+| `onServerStopping` | `ServerLifecycleEvents.SERVER_STOPPING` | `ServerStoppingEvent` |
+| `onLivingDeath` | `ServerLivingEntityEvents.AFTER_DEATH` | `LivingDeathEvent`, lowest priority, not cancelled |
+| `onPlayerJoin` | `ServerPlayConnectionEvents.JOIN` | `PlayerEvent.PlayerLoggedInEvent` |
+| `registerCommands` | `CommandRegistrationCallback` | `RegisterCommandsEvent` |
+
+`LivingDeathEvent` is fired before the death and can be cancelled by other mods; listening last and ignoring cancelled events makes it match Fabric's `AFTER_DEATH` (the entity really died).
+
+### Config
+- `FsConfig` (common) builds a `ModConfigSpec`. Fabric registers it through Forge Config API Port; NeoForge registers it natively (`ModContainer#registerConfig`). Both write `config/familiarsongs-server.toml`.
+- `common` compiles against Forge Config API Port's `forgeconfigapiport-common-neoforgeapi` artifact (NeoForge's config classes without a loader). Its own maven (`maven.fuzs.net`) was not reachable from the development environment, so it is taken from the author's GitHub mirror (`raw.githubusercontent.com/Fuzss/modresources/main/maven/`), suggested by the user.
+- That artifact's only class with Minecraft types (`TranslatableEnum`) uses Fabric's intermediary names, so `common` must not use it.
+
+### Game tests
+- The tests are in `common` and use only vanilla's game test API. They run on both loaders: `./gradlew :fabric:runGametest` and `./gradlew :neoforge:runGameTestServer` (each with its own world in `<loader>/build/gametest`).
+- They use our own empty 8×8×8 structure, `familiarsongs_gametest:empty` (Fabric's `EMPTY_STRUCTURE` is Fabric-only).
+- Fabric uses a test's `template` as the full structure name. NeoForge prefixes it (`minecraft:<class>.<template>`) unless the test has NeoForge-only annotations. So on NeoForge the tests are registered through a vanilla `@GameTestGenerator` in the NeoForge test mod (`FamiliarSongsGameTestsNeoForge`), which reads the same `@GameTest` methods and builds them the way Fabric does. (Decision taken by Claude)
+- New test classes must be added in two places: Fabric's test `fabric.mod.json` and `FamiliarSongsGameTestsNeoForge.TEST_CLASSES`.
+
 ## Design rules (all increments)
 - **Never keep an `Entity` reference from one tick to the next: keep its UUID and look it up again** (`ServerLevel#getEntity(UUID)`, a map lookup). The Java object of an entity is replaced when it changes dimension (vanilla creates a new one with the same UUID), and a new one is created when its chunk unloads and loads again. A stored reference would point to an entity that is no longer in the world.
 - For the same reason, `SummonResult.Success` carries no entity. Whoever needs the summoned entity (e.g. for a sound or particles) looks it up by UUID in the player's level.

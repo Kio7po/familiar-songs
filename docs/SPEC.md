@@ -2,7 +2,7 @@
 
 Status: AGREED (decisions in §13)
 Mod name: **Familiar Songs** (provisional, may change). Mod id: `familiarsongs`.
-Target: Minecraft 1.21.1, Fabric (first). It must later also work on NeoForge through Sinytra Connector, so design choices must keep that in mind.
+Target: Minecraft 1.21.1, Fabric and NeoForge: one shared code base with a native build for each loader (see §13, Technical).
 Distant reference only (old, do not copy code): https://github.com/noobanidus/dwmh
 
 ---
@@ -180,7 +180,8 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 
 ### Technical
 - Mappings: **Mojang official** mappings (if viable with Loom for 1.21.1).
-- Config: **Forge Config API Port** (works on Fabric and NeoForge; server config synced to client).
+- Loaders: **multi-loader project** (`common`, `fabric`, `neoforge` modules), one jar per loader. Sinytra Connector is no longer the plan: under Connector the Fabric build crashed at start, because Forge Config API Port's Fabric API does not exist on NeoForge.
+- Config: NeoForge's config API (`ModConfigSpec`). On Fabric it is provided by **Forge Config API Port**; NeoForge has it built in. Server config synced to client.
 - Storage: vanilla `SavedData` (world data, indexed by player UUID).
 - Git: the user will provide a GitHub repository.
 - Testing: dedicated server / game tests for now. Client can be run with screenshots only if really needed.
