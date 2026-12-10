@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "familiarsongs_gametest",
+  "version": "1.0.0",
+  "name": "Familiar Songs Game Tests",
+  "environment": "*",
+  "entrypoints": { "fabric-gametest": ["dev.familiarsongs.test.SmokeGameTest"] },
+  "depends": { "familiarsongs": "*" }
+}

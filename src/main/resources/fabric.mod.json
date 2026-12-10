@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "familiarsongs",
+  "version": "${version}",
+  "name": "Familiar Songs",
+  "description": "Link your tamed animals to an ocarina melody and summon them from anywhere.",
+  "authors": [],
+  "license": "TBD",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.familiarsongs.FamiliarSongs"],
+    "client": ["dev.familiarsongs.client.FamiliarSongsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "forgeconfigapiport": "*"
+  }
+}

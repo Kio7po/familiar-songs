@@ -1,0 +1,187 @@
+# Ocarina Mod — Specification
+
+Status: AGREED (decisions in §13)
+Mod name: **Familiar Songs** (provisional, may change). Mod id: `familiarsongs`.
+Target: Minecraft 1.21.1, Fabric (first). It must later also work on NeoForge through Sinytra Connector, so design choices must keep that in mind.
+Distant reference only (old, do not copy code): https://github.com/noobanidus/dwmh
+
+---
+
+## 1. Overview
+
+The mod adds an **ocarina** item. It links the player's own tamed entities (horses, wolves, cats, …) and summons them from anywhere in the map, even when the entity's chunk is not loaded.
+
+Linking and summoning use a minigame inspired by the ocarina in The Legend of Zelda: the player plays notes with the keyboard.
+
+## 2. Notes and keys
+
+Five notes, the same ones as the Zelda ocarina. Reference mapping given by the user (3DS buttons):
+
+| Note           | 3DS button |
+|----------------|------------|
+| D (Re)         | L          |
+| F (Fa)         | R          |
+| A (La)         | Y          |
+| B (Si)         | X          |
+| High D (Re)    | A          |
+
+- The keyboard keys used to play the notes must be **rebindable**.
+- Rhythm is ignored: only the note sequence matters.
+
+## 3. Item and crafting
+
+- Shaped recipe from 7 clay balls, which gives an **unfired ocarina**:
+  ```
+  C . .
+  C C C
+  C C C
+  ```
+- The unfired ocarina must be **cooked** to become a working ocarina.
+- The ocarina itself stores no data (see §5).
+
+## 4. Interactions with the ocarina
+
+| Action | Result |
+|---|---|
+| Sneak + right-click on own tamed entity (not linked) | Starts the **linking** minigame. Overrides the entity's vanilla action. |
+| Sneak + right-click on own entity that is already linked | Short message: the entity is already linked. |
+| Sneak + right-click with no target entity | Opens the **music sheet book** (§8). |
+| Right-click (no sneak) | Opens the **summon** minigame (§7). |
+| Right-click on a block/entity with its own action (door, chest, …) | That action has priority. Must not trigger the minigame. |
+
+- Only entities that list the player as their **owner** can be linked. Others' pets cannot be taken.
+- If all slots are full, linking is rejected **before** the minigame, with a message saying the maximum was reached. The player must first remove a link from the book.
+
+## 5. Links: storage and rules
+
+- Links are stored **per player**, not in the item. Any ocarina shows the links of the player who uses it.
+- Max links per player: **4** (configurable).
+  - If the max is lowered, existing links are kept, but no new ones can be made until the count is under the max.
+- All melodies of a player must be different.
+  - Reusing a melody that is already in use: the player is **warned** that the old entity will be unlinked and can **cancel**. If confirmed, the old link is replaced.
+- The player can remove a link from the book, with a confirmation step.
+- If a linked entity **dies**, the slot is freed. The player is warned if online.
+- Link info (melody, entity type, custom name) must be available even when the entity is unloaded.
+
+## 6. Linking minigame
+
+1. Sneak + right-click own tamed, unlinked entity (slot available).
+2. The player and the target entity **cannot move** during the process. External sources (pushes, water, …) can still move the entity.
+3. The player plays a melody of the **default length** (6 notes, configurable).
+4. The player plays the same melody a **second time**.
+   - Match: link confirmed.
+   - Mismatch: error sound; the player can try again to match the first melody.
+5. Only melodies of the current default length can be created.
+
+## 7. Summon minigame
+
+- Right-click with the ocarina opens the minigame. The player cannot move while summoning.
+- After each note, wait a **short delay** (configurable) before trying to match/summon. This lets a longer melody B be played even if a shorter old melody A is a prefix of B, as long as the player does not pause between notes.
+- A note sequence that matches no melody does not summon anything.
+- When the sequence reaches the longest stored melody length (or the default length, if it is longer) without a match: **error sound** and the minigame closes.
+- Correct melody: the entity is summoned next to the player.
+
+### 7.1 Melody length changes
+- If the default length changes in the config, old melodies are kept and stay playable.
+
+### 7.2 Summon rules
+- Works even if the entity's chunk is not loaded.
+- The real entity is moved. It must **not** be duplicated, replaced or respawned from a saved copy.
+- Space: search for room for the entity up to **4 blocks** from the player (configurable). If there is no room, show a warning. The player flying, swimming or being near lava does not need to be checked.
+- If the entity is in a boat, riding something, or being ridden: only the entity is summoned, without vehicle or passengers. If this is not possible, show a generic "cannot be summoned" message.
+- Sitting entities keep the sitting state.
+- Leashed entities: the leash breaks and drops.
+- Other dimension: not required. Not discarded either. If not supported, show a message saying the entity is in another dimension.
+
+## 8. Music sheet book
+
+- Opened with sneak + right-click with no target entity.
+- For each link it shows:
+  - The keys to press, together with the note representation of each key.
+  - Which mob the melody summons (custom name if it has one).
+  - A button to remove the link (asks for confirmation).
+- Works with the entities unloaded.
+
+## 9. Cancellation
+
+- Any minigame/menu can be closed with Esc, like normal menus.
+- The operation is cancelled if the player disconnects, dies, or times out (**30 s** without playing a note, configurable). The same applies if the target entity dies/disappears.
+- On cancel, the player and the entity can move again.
+
+## 10. Server authority
+
+- The server validates everything and does not blindly trust the client (ownership, slot limits, melody uniqueness, session state, summon).
+
+## 11. Configuration (initial list)
+
+| Key | Default |
+|---|---|
+| Max links per player | 4 |
+| Melody length | 6 |
+| Delay after each note before matching (summon) | 1 s |
+| Inactivity timeout | 30 s |
+| Summon cooldown | 1 s |
+| Require solid ground for summon spot | false |
+| Allow cross-dimension summon | false |
+| Summon search radius | 4 blocks |
+
+## 12. Development process
+
+- Incremental steps; each step needs the user's approval before continuing.
+- Order: doubts → environment → split into increments.
+- Suggested increments (to be discussed):
+  1. Command for unloaded summon (summon mechanic only, no items).
+  2. Links and rules: storage, ownership, limits, death. Still with commands.
+  3. Minigame with a template item.
+  4. Music sheet book.
+  5. Recipes and final assets.
+- Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
+
+---
+
+## 13. Decisions (answers to the open questions)
+
+### Sound and keys
+- **Sound**: vanilla note-block *flute* sound (no custom audio). Vanilla clamps sound pitch to 0.5–2.0 (flute F#4–F#6), so low D4/F4 are not reachable: **all notes are played one octave higher** (D5, F5, A5, B5, D6). This is intentional and documented.
+  Pitch values (flute, 1.0 = F#5): D5 = 0.794, F5 = 0.944, A5 = 1.189, B5 = 1.335, D6 = 1.587.
+- **Default keys**: WASD + Space (rebindable). Default assignment (inferred by Claude, following the N64 layout where A = low D and the C-buttons are the other 4 notes):
+  | Note | Key |
+  |---|---|
+  | D5 | Space |
+  | F5 | S |
+  | A5 | D |
+  | B5 | A |
+  | D6 | W |
+  Key conflicts with movement are harmless: the minigame is a screen that captures input.
+- Notes are **audible to nearby players**.
+
+### Minigame
+- The minigame is a **screen** with a 5-line staff showing the notes played. Being a screen it blocks player movement and closes with Esc.
+- Melody reuse warning appears **right after the first play** of the melody (before the confirmation play).
+- Summon: if the sequence matches a melody and **no longer melody starts with it**, summon immediately without waiting for the delay.
+- Right-click with no links: minigame opens in **free play** mode (error sound when the melody reaches the length limit without a match).
+- Sneak + right-click on an entity that cannot be linked (not owned by the player / not ownable): message ("not your pet" / "cannot be linked").
+- The ocarina works in **main hand and off-hand**.
+- **Short cooldown** after a summon (1 s, configurable).
+
+### Entities
+- Linkable = any entity implementing vanilla `OwnableEntity` whose owner UUID equals the player. Entities without an owner (trap skeleton horses, foxes, allays, ownerless camels…) are excluded. This also covers modded pets.
+- Parrot on a shoulder is not an entity in the world: "cannot be summoned right now".
+- Linked entity not found at its last known position: the **link is kept** and a "not found" message is shown.
+- Linked entity dies while the owner is offline: the owner is **warned on next login**.
+- Owner change: if at summon time the owner is no longer the player, the summon fails and the **link is removed**.
+- Summon spot: **solid ground NOT required by default** (configurable).
+- Cross-dimension summon: **implemented, disabled by default** (config). When disabled: message saying the entity is in another dimension.
+
+### Content
+- Unfired ocarina is cooked in the **furnace only**.
+- Textures: Claude makes placeholder textures; the user will provide final ones.
+- Messages in the **action bar**. Languages: **English and Spanish**.
+
+### Technical
+- Mappings: **Mojang official** mappings (if viable with Loom for 1.21.1).
+- Config: **Forge Config API Port** (works on Fabric and NeoForge; server config synced to client).
+- Storage: vanilla `SavedData` (world data, indexed by player UUID).
+- Git: the user will provide a GitHub repository.
+- Testing: dedicated server / game tests for now. Client can be run with screenshots only if really needed.
+- Model use: Sonnet subagents for mechanical work (JSON, translations, boilerplate); Opus for design and subtle logic (chunk loading, summoning, server validation).
