@@ -185,3 +185,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - Git: the user will provide a GitHub repository.
 - Testing: dedicated server / game tests for now. Client can be run with screenshots only if really needed.
 - Model use: Sonnet subagents for mechanical work (JSON, translations, boilerplate); Opus for design and subtle logic (chunk loading, summoning, server validation).
+
+## 14. Implementation notes
+
+How the spec is implemented, and the decisions taken along the way: see [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md).

@@ -1,0 +1,16 @@
+{
+  "familiarsongs.summon.success": "%s ha sido invocado.",
+  "familiarsongs.summon.unknown": "Se desconoce la ubicación de %s.",
+  "familiarsongs.summon.not_found": "No se ha encontrado a %s donde se le vio por última vez.",
+  "familiarsongs.summon.other_dimension": "%s está en otra dimensión.",
+  "familiarsongs.summon.no_room": "No hay espacio para invocar a %s aquí.",
+  "familiarsongs.summon.cannot_summon": "%s no puede ser invocado.",
+  "familiarsongs.summon.in_progress": "%s ya está siendo invocado.",
+  "familiarsongs.summon.timeout": "No se ha podido alcanzar a %s a tiempo.",
+  "familiarsongs.summon.cancelled": "Se ha cancelado la invocación de %s.",
+  "familiarsongs.command.track.ok": "Ahora se rastrea a %s (%s).",
+  "familiarsongs.command.track.player": "No se puede rastrear a jugadores.",
+  "familiarsongs.command.untrack.ok": "Se ha dejado de rastrear a %s.",
+  "familiarsongs.command.not_tracked": "Esa entidad no está rastreada.",
+  "familiarsongs.command.list.header": "Entidades rastreadas: %s"
+}
