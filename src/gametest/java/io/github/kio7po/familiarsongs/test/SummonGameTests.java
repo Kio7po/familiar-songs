@@ -1,0 +1,363 @@
+package io.github.kio7po.familiarsongs.test;
+
+import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.summon.SummonResult;
+import io.github.kio7po.familiarsongs.summon.SummonService;
+import io.github.kio7po.familiarsongs.tracking.KnownLocation;
+import io.github.kio7po.familiarsongs.tracking.LocationStore;
+import io.github.kio7po.familiarsongs.tracking.LocationTracker;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Chicken;
+import net.minecraft.world.entity.animal.Wolf;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Increment 1: summon mechanic. Each test has its own batch so arenas never overlap.
+ */
+public final class SummonGameTests implements FabricGameTest {
+
+    // ---------- helpers ----------
+
+    /** Builds a stone floor with air above around the test origin and puts a mock player in the middle. */
+    private static ServerPlayer arena(GameTestHelper helper, int half) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(0, 1, 0));
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                level.setBlockAndUpdate(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy <= 6; dy++) {
+                    level.setBlockAndUpdate(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.teleportTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
+        return player;
+    }
+
+    private static void removePlayer(ServerPlayer player) {
+        player.server.getPlayerList().remove(player);
+    }
+
+    private static <T extends Entity> T spawn(ServerLevel level, EntityType<T> type, Vec3 pos) {
+        T entity = type.create(level);
+        if (entity == null) {
+            throw new IllegalStateException("Could not create " + type);
+        }
+        entity.moveTo(pos.x, pos.y, pos.z, 0, 0);
+        level.addFreshEntity(entity);
+        return entity;
+    }
+
+    private static int countWithUuid(ServerLevel any, UUID uuid) {
+        int count = 0;
+        for (ServerLevel level : any.getServer().getAllLevels()) {
+            for (Entity e : level.getAllEntities()) {
+                if (e.getUUID().equals(uuid) && !e.isRemoved()) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private static void assertNear(GameTestHelper helper, Entity entity, Entity player, double max) {
+        double dist = entity.position().distanceTo(player.position());
+        helper.assertTrue(dist <= max, "Entity is " + dist + " blocks from the player (max " + max + ")");
+    }
+
+    // ---------- tests ----------
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_loaded")
+    public void summonLoadedSittingLeashedWolf(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        BlockPos fence = player.blockPosition().offset(12, 0, 0);
+        level.setBlockAndUpdate(fence, Blocks.OAK_FENCE.defaultBlockState());
+
+        Wolf wolf = spawn(level, EntityType.WOLF, Vec3.atBottomCenterOf(fence.offset(1, 0, 0)));
+        wolf.tame(player);
+        wolf.setOrderedToSit(true);
+        wolf.setInSittingPose(true);
+        wolf.setLeashedTo(LeashFenceKnotEntity.getOrCreateKnot(level, fence), true);
+        helper.assertTrue(wolf.isLeashed(), "Precondition: wolf should be leashed");
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        assertNear(helper, wolf, player, 4.5);
+        helper.assertFalse(wolf.isLeashed(), "Leash should be broken");
+        helper.assertTrue(wolf.isOrderedToSit() && wolf.isInSittingPose(), "Wolf should still be sitting");
+        helper.assertValueEqual(countWithUuid(level, wolf.getUUID()), 1, "entities with the wolf's UUID");
+        boolean leadDropped = !level.getEntitiesOfClass(ItemEntity.class, wolf.getBoundingBox().inflate(2),
+                item -> item.getItem().is(Items.LEAD)).isEmpty();
+        helper.assertTrue(leadDropped, "A lead item should drop at the summon spot");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_vehicle")
+    public void summonLeavesVehicleAndPassengersBehind(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        Vec3 far = player.position().add(12, 0, 0);
+
+        Boat boat = spawn(level, EntityType.BOAT, far);
+        Horse horse = spawn(level, EntityType.HORSE, far.add(0, 0, 4));
+        horse.tameWithName(player);
+        Chicken rider = spawn(level, EntityType.CHICKEN, far.add(0, 0, 4));
+        helper.assertTrue(rider.startRiding(horse, true), "Precondition: chicken rides the horse");
+        Wolf wolf = spawn(level, EntityType.WOLF, far);
+        wolf.tame(player);
+        helper.assertTrue(wolf.startRiding(boat, true), "Precondition: wolf in boat");
+
+        AtomicReference<SummonResult> wolfResult = new AtomicReference<>();
+        AtomicReference<SummonResult> horseResult = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), wolfResult::set);
+        SummonService.summon(player, horse.getUUID(), horseResult::set);
+
+        helper.assertValueEqual(wolfResult.get(), SummonResult.SUCCESS, "wolf summon result");
+        helper.assertValueEqual(horseResult.get(), SummonResult.SUCCESS, "horse summon result");
+        helper.assertFalse(wolf.isPassenger(), "Wolf should have left the boat");
+        helper.assertFalse(horse.isVehicle(), "Horse should have no passengers");
+        assertNear(helper, wolf, player, 4.5);
+        assertNear(helper, horse, player, 5.5);
+        helper.assertTrue(boat.position().distanceTo(far) < 2, "Boat should stay where it was");
+        helper.assertTrue(rider.position().distanceTo(player.position()) > 6, "Chicken should not travel");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_noroom")
+    public void noRoomLeavesEntityInPlace(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        BlockPos feet = player.blockPosition();
+        // Fill everything within the search radius except the player's own 1x2 cell.
+        for (BlockPos p : BlockPos.betweenClosed(feet.offset(-5, -5, -5), feet.offset(5, 5, 5))) {
+            if (!(p.getX() == feet.getX() && p.getZ() == feet.getZ() && (p.getY() == feet.getY() || p.getY() == feet.getY() + 1))) {
+                level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState());
+            }
+        }
+        Vec3 start = player.position().add(12, 0, 0);
+        Wolf wolf = spawn(level, EntityType.WOLF, start);
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.NO_ROOM, "summon result");
+        helper.assertTrue(wolf.position().distanceTo(start) < 1, "Wolf must not move");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_unknown")
+    public void unknownEntity(GameTestHelper helper) {
+        ServerPlayer player = arena(helper, 3);
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, UUID.randomUUID(), result::set);
+        helper.assertValueEqual(result.get(), SummonResult.UNKNOWN, "summon result");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_otherdim")
+    public void otherDimensionRejectedByDefault(GameTestHelper helper) {
+        ServerPlayer player = arena(helper, 3);
+        UUID fake = UUID.randomUUID();
+        LocationStore store = LocationStore.get(player.server);
+        store.put(fake, new KnownLocation(Level.NETHER, BlockPos.ZERO));
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, fake, result::set);
+        store.remove(fake);
+        helper.assertValueEqual(result.get(), SummonResult.OTHER_DIMENSION, "summon result");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_notfound", timeoutTicks = 400)
+    public void notFoundWhenChunkHasNoEntity(GameTestHelper helper) {
+        ServerPlayer player = arena(helper, 3);
+        UUID fake = UUID.randomUUID();
+        BlockPos farPos = player.blockPosition().offset(6000, 0, 6000);
+        // Generate the chunk first: in real play a last known location always points at an existing chunk.
+        helper.getLevel().getChunk(farPos);
+        LocationStore store = LocationStore.get(player.server);
+        store.put(fake, new KnownLocation(Level.OVERWORLD, farPos));
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, fake, result::set);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(result.get() != null, "waiting for result");
+            store.remove(fake);
+            helper.assertValueEqual(result.get(), SummonResult.NOT_FOUND, "summon result");
+            removePlayer(player);
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_crossdim", timeoutTicks = 400)
+    public void crossDimensionSummonWhenEnabled(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+        ServerPlayer player = arena(helper, 6);
+        BlockPos netherPos = new BlockPos(0, 64, 0);
+        ChunkPos netherChunk = new ChunkPos(netherPos);
+        nether.setChunkForced(netherChunk.x, netherChunk.z, true);
+        nether.getChunk(netherPos);
+        // Safe pocket: in vanilla a sitting wolf stands up when hurt (suffocation, lava...).
+        for (BlockPos p : BlockPos.betweenClosed(netherPos.offset(-1, -1, -1), netherPos.offset(1, 2, 1))) {
+            nether.setBlockAndUpdate(p, p.getY() < netherPos.getY() ? Blocks.OBSIDIAN.defaultBlockState()
+                    : Blocks.AIR.defaultBlockState());
+        }
+        Wolf wolf = spawn(nether, EntityType.WOLF, Vec3.atBottomCenterOf(netherPos));
+        wolf.tame(player);
+        wolf.setOrderedToSit(true);
+        wolf.setInSittingPose(true);
+        UUID uuid = wolf.getUUID();
+
+        AtomicReference<SummonResult> disabled = new AtomicReference<>();
+        AtomicReference<SummonResult> enabled = new AtomicReference<>();
+        helper.onEachTick(() -> {
+            // The forced ticket applies on a later tick; wait until the server sees the wolf.
+            if (disabled.get() != null || nether.getEntity(uuid) == null) {
+                return;
+            }
+            SummonService.summon(player, uuid, disabled::set);
+            FsConfig.ALLOW_CROSS_DIMENSION.set(true);
+            try {
+                SummonService.summon(player, uuid, enabled::set);
+            } finally {
+                FsConfig.ALLOW_CROSS_DIMENSION.set(false);
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(disabled.get() != null, "waiting for the wolf to be visible");
+            helper.assertValueEqual(disabled.get(), SummonResult.OTHER_DIMENSION, "result with cross-dimension disabled");
+            helper.assertValueEqual(enabled.get(), SummonResult.SUCCESS, "result with cross-dimension enabled");
+            Entity summoned = level.getEntity(uuid);
+            helper.assertTrue(summoned instanceof Wolf, "wolf should now be in the overworld");
+            helper.assertTrue(((Wolf) summoned).isOrderedToSit(), "wolf should still be sitting");
+            assertNear(helper, summoned, player, 4.5);
+            helper.assertTrue(nether.getEntity(uuid) == null, "wolf must not remain in the nether");
+            helper.assertValueEqual(countWithUuid(level, uuid), 1, "entities with the wolf's UUID");
+            nether.setChunkForced(netherChunk.x, netherChunk.z, false);
+            removePlayer(player);
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_commands")
+    public void debugCommandsTrackSummonUntrack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(12, 0, 0));
+        wolf.tame(player);
+        String uuid = wolf.getUUID().toString();
+        var source = player.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+        var commands = level.getServer().getCommands();
+        LocationStore store = LocationStore.get(level.getServer());
+
+        commands.performPrefixedCommand(source, "familiarsongs debug track " + uuid);
+        helper.assertTrue(store.isTracked(wolf.getUUID()), "track command should store the wolf");
+        commands.performPrefixedCommand(source, "familiarsongs debug list");
+        commands.performPrefixedCommand(source, "familiarsongs debug summon " + uuid);
+        assertNear(helper, wolf, player, 4.5);
+        helper.assertTrue(store.get(wolf.getUUID()).pos().closerThan(player.blockPosition(), 6),
+                "stored location should be updated after the summon");
+        commands.performPrefixedCommand(source, "familiarsongs debug untrack " + uuid);
+        helper.assertFalse(store.isTracked(wolf.getUUID()), "untrack command should remove the wolf");
+
+        // Without permission the command must not exist for the player.
+        var noPerm = player.createCommandSourceStack().withPermission(0).withSuppressedOutput();
+        commands.performPrefixedCommand(noPerm, "familiarsongs debug track " + uuid);
+        helper.assertFalse(store.isTracked(wolf.getUUID()), "non-op players cannot use the debug commands");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_cancel", timeoutTicks = 200)
+    public void playerLeavingCancelsPendingSummon(GameTestHelper helper) {
+        ServerPlayer player = arena(helper, 3);
+        UUID fake = UUID.randomUUID();
+        LocationStore store = LocationStore.get(player.server);
+        store.put(fake, new KnownLocation(Level.OVERWORLD, player.blockPosition().offset(-7000, 0, 7000)));
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, fake, result::set);
+        helper.assertTrue(result.get() == null, "Summon should be pending");
+        removePlayer(player);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(result.get() != null, "waiting for result");
+            store.remove(fake);
+            helper.assertValueEqual(result.get(), SummonResult.CANCELLED, "summon result");
+        });
+    }
+
+    /**
+     * The real test of the feature: the wolf is in a chunk that gets unloaded,
+     * then it is summoned from there. It must be the same entity (no copy) and appear only once.
+     */
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_unloaded", timeoutTicks = 1200)
+    public void summonFromUnloadedChunk(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 6);
+        BlockPos column = player.blockPosition().offset(5000, 0, -5000);
+        ChunkPos chunk = new ChunkPos(column);
+
+        level.setChunkForced(chunk.x, chunk.z, true);
+        level.getChunk(chunk.x, chunk.z); // load synchronously
+        int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX(), column.getZ());
+        Wolf wolf = spawn(level, EntityType.WOLF, Vec3.atBottomCenterOf(new BlockPos(column.getX(), y, column.getZ())));
+        wolf.tame(player);
+        wolf.setCustomName(net.minecraft.network.chat.Component.literal("Unloaded Wolf"));
+        UUID uuid = wolf.getUUID();
+        LocationStore store = LocationStore.get(level.getServer());
+        store.put(uuid, KnownLocation.of(wolf));
+        level.setChunkForced(chunk.x, chunk.z, false);
+
+        AtomicInteger phase = new AtomicInteger(0);
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        helper.onEachTick(() -> {
+            if (phase.get() == 0 && LocationTracker.findLoaded(level.getServer(), uuid) == null
+                    && !level.areEntitiesLoaded(chunk.toLong())) {
+                // Unloaded: the stored location must still point at the far chunk.
+                helper.assertTrue(new ChunkPos(store.get(uuid).pos()).equals(chunk), "stored location chunk");
+                phase.set(1);
+                SummonService.summon(player, uuid, result::set);
+                helper.assertTrue(result.get() == null, "Summon from an unloaded chunk must be asynchronous");
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(phase.get() == 1 && result.get() != null, "waiting for unload + summon");
+            helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+            Entity summoned = level.getEntity(uuid);
+            helper.assertTrue(summoned instanceof Wolf, "summoned entity should be the wolf");
+            helper.assertValueEqual(summoned.getCustomName().getString(), "Unloaded Wolf", "custom name kept");
+            assertNear(helper, summoned, player, 4.5);
+            helper.assertValueEqual(countWithUuid(level, uuid), 1, "entities with the wolf's UUID");
+            helper.assertTrue(level.getEntitiesOfClass(Wolf.class, new AABB(column).inflate(16)).isEmpty(),
+                    "No wolf should remain at the old position");
+            store.remove(uuid);
+            removePlayer(player);
+        });
+    }
+}

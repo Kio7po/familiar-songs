@@ -185,3 +185,15 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - Git: the user will provide a GitHub repository.
 - Testing: dedicated server / game tests for now. Client can be run with screenshots only if really needed.
 - Model use: Sonnet subagents for mechanical work (JSON, translations, boilerplate); Opus for design and subtle logic (chunk loading, summoning, server validation).
+
+## 14. Implementation notes
+
+### Increment 1 — summon core
+- **Last known location**: stored per entity UUID in world data (`familiarsongs_locations`). Updated when the entity loads, when its chunk unloads, every 5 s while loaded, and after each summon.
+- **Unloaded summon**: a temporary chunk ticket is added at the last known chunk; the summon completes when the entity appears (asynchronous). Results: `NOT_FOUND` if the chunk's entities loaded and the entity is not there; `TIMEOUT` if loading takes too long.
+- **Timeout in real time** (`chunkLoadTimeoutSeconds`, default 10 s), not ticks: with `/tick sprint` (or the game test server) ticks run much faster than 50 ms, and a tick-based timeout expired before the chunk could load.
+- **Lead**: the leash breaks and the lead item drops **at the summon spot** (next to the player), so it is not lost in a far-away chunk. *(Decision taken by Claude; the spec only said "breaks and drops".)*
+- **Cross-dimension** (disabled by default): uses vanilla teleport. Vanilla moves an entity between dimensions by creating a new Java object with the same UUID and data and removing the old one. It is still the same entity (same UUID, never duplicated), but it is technically a copy made by vanilla, not by the mod.
+- **Entity riding a player who logs out** (`UNLOADED_WITH_PLAYER`): vanilla stores it inside that player's data. While that player is offline the entity does not exist in the world, so the summon gives `NOT_FOUND`.
+- **Spot search**: candidate blocks within a sphere of `searchRadius`, closest first; the entity's box must not collide with blocks and must not overlap the player. No line-of-sight check (a spot behind a wall or below the floor within the radius is valid).
+- **Debug commands** (op level 2): `/familiarsongs debug track <entity>`, `untrack <uuid>`, `list`, `summon <uuid> [player]`.

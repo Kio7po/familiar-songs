@@ -1,0 +1,16 @@
+{
+  "familiarsongs.summon.success": "%s has been summoned.",
+  "familiarsongs.summon.unknown": "The location of %s is unknown.",
+  "familiarsongs.summon.not_found": "%s could not be found where it was last seen.",
+  "familiarsongs.summon.other_dimension": "%s is in another dimension.",
+  "familiarsongs.summon.no_room": "There is no room to summon %s here.",
+  "familiarsongs.summon.cannot_summon": "%s cannot be summoned.",
+  "familiarsongs.summon.in_progress": "%s is already being summoned.",
+  "familiarsongs.summon.timeout": "%s could not be reached in time.",
+  "familiarsongs.summon.cancelled": "The summon of %s was cancelled.",
+  "familiarsongs.command.track.ok": "Now tracking %s (%s).",
+  "familiarsongs.command.track.player": "Players cannot be tracked.",
+  "familiarsongs.command.untrack.ok": "Stopped tracking %s.",
+  "familiarsongs.command.not_tracked": "That entity is not tracked.",
+  "familiarsongs.command.list.header": "Tracked entities: %s"
+}
