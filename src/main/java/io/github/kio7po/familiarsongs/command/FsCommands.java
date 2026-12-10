@@ -26,6 +26,7 @@ public final class FsCommands {
     private FsCommands() {
     }
 
+    /** Registers the commands on the Fabric command callback. */
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> register(dispatcher));
     }
@@ -46,6 +47,7 @@ public final class FsCommands {
                                                 .executes(ctx -> summon(ctx, EntityArgument.getPlayer(ctx, "player"))))))));
     }
 
+    /** Starts tracking the target entity at its current location. Players are rejected. */
     private static int track(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         Entity entity = EntityArgument.getEntity(ctx, "target");
         if (entity instanceof ServerPlayer) {
@@ -70,6 +72,7 @@ public final class FsCommands {
         return 1;
     }
 
+    /** Lists tracked entities with their last known location and whether they are loaded. */
     private static int list(CommandContext<CommandSourceStack> ctx) {
         var server = ctx.getSource().getServer();
         var all = LocationStore.get(server).all();
@@ -82,6 +85,7 @@ public final class FsCommands {
         return all.size();
     }
 
+    /** Summons the entity to the player. The feedback is sent when the summon finishes, possibly ticks later. */
     private static int summon(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
         UUID uuid = UuidArgument.getUuid(ctx, "uuid");
         CommandSourceStack source = ctx.getSource();

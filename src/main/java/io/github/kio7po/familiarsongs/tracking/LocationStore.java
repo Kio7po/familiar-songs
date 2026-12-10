@@ -20,22 +20,27 @@ public final class LocationStore extends SavedData {
 
     private final Map<UUID, KnownLocation> locations = new HashMap<>();
 
+    /** Returns the world's store, creating it if missing. */
     public static LocationStore get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, NAME);
     }
 
+    /** Whether the entity's location is being tracked. */
     public boolean isTracked(UUID entity) {
         return locations.containsKey(entity);
     }
 
+    /** Last known location of the entity, or null if it is not tracked. */
     public KnownLocation get(UUID entity) {
         return locations.get(entity);
     }
 
+    /** Read-only view of every tracked entity and its last known location. */
     public Map<UUID, KnownLocation> all() {
         return Collections.unmodifiableMap(locations);
     }
 
+    /** Starts tracking the entity, or updates its location if already tracked. */
     public void put(UUID entity, KnownLocation location) {
         KnownLocation old = locations.put(entity, location);
         if (!Objects.equals(old, location)) {
@@ -50,6 +55,7 @@ public final class LocationStore extends SavedData {
         }
     }
 
+    /** Stops tracking the entity. Returns false if it was not tracked. */
     public boolean remove(UUID entity) {
         boolean removed = locations.remove(entity) != null;
         if (removed) {

@@ -81,6 +81,11 @@ public final class SummonGameTests implements FabricGameTest {
         return count;
     }
 
+    private static int countLeads(ServerLevel level, AABB area) {
+        return level.getEntitiesOfClass(ItemEntity.class, area, item -> item.getItem().is(Items.LEAD))
+                .stream().mapToInt(item -> item.getItem().getCount()).sum();
+    }
+
     private static void assertNear(GameTestHelper helper, Entity entity, Entity player, double max) {
         double dist = entity.position().distanceTo(player.position());
         helper.assertTrue(dist <= max, "Entity is " + dist + " blocks from the player (max " + max + ")");
@@ -110,9 +115,8 @@ public final class SummonGameTests implements FabricGameTest {
         helper.assertFalse(wolf.isLeashed(), "Leash should be broken");
         helper.assertTrue(wolf.isOrderedToSit() && wolf.isInSittingPose(), "Wolf should still be sitting");
         helper.assertValueEqual(countWithUuid(level, wolf.getUUID()), 1, "entities with the wolf's UUID");
-        boolean leadDropped = !level.getEntitiesOfClass(ItemEntity.class, wolf.getBoundingBox().inflate(2),
-                item -> item.getItem().is(Items.LEAD)).isEmpty();
-        helper.assertTrue(leadDropped, "A lead item should drop at the summon spot");
+        helper.assertValueEqual(countLeads(level, wolf.getBoundingBox().inflate(2)), 1, "leads dropped at the summon spot");
+        helper.assertValueEqual(countLeads(level, new AABB(fence).inflate(3)), 0, "leads dropped at the old position");
         removePlayer(player);
         helper.succeed();
     }
@@ -173,6 +177,39 @@ public final class SummonGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_sight")
+    public void spotMustBeVisibleFromThePlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        BlockPos feet = player.blockPosition();
+        // Closed glass box around the player's 1x2 cell. Outside it there is free space within the radius,
+        // but it cannot be seen from inside (glass has collision).
+        for (BlockPos p : BlockPos.betweenClosed(feet.offset(-1, -1, -1), feet.offset(1, 2, 1))) {
+            if (!(p.getX() == feet.getX() && p.getZ() == feet.getZ() && (p.getY() == feet.getY() || p.getY() == feet.getY() + 1))) {
+                level.setBlockAndUpdate(p, Blocks.GLASS.defaultBlockState());
+            }
+        }
+        Vec3 start = player.position().add(12, 0, 0);
+        Wolf wolf = spawn(level, EntityType.WOLF, start);
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> closed = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), closed::set);
+        helper.assertValueEqual(closed.get(), SummonResult.NO_ROOM, "result with every free spot hidden");
+        helper.assertTrue(wolf.position().distanceTo(start) < 1, "Wolf must not move");
+
+        // Open one side: the wolf must appear on the visible side.
+        BlockPos opening = feet.offset(1, 0, 0);
+        level.setBlockAndUpdate(opening, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(opening.above(), Blocks.AIR.defaultBlockState());
+        AtomicReference<SummonResult> open = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), open::set);
+        helper.assertValueEqual(open.get(), SummonResult.SUCCESS, "result with an opening");
+        helper.assertTrue(wolf.getX() > player.getX(), "Wolf should appear on the open (+X) side");
+        removePlayer(player);
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = "fs_unknown")
     public void unknownEntity(GameTestHelper helper) {
         ServerPlayer player = arena(helper, 3);
@@ -216,12 +253,15 @@ public final class SummonGameTests implements FabricGameTest {
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_crossdim", timeoutTicks = 400)
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_crossdim", timeoutTicks = 6000)
     public void crossDimensionSummonWhenEnabled(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerLevel nether = level.getServer().getLevel(Level.NETHER);
         ServerPlayer player = arena(helper, 6);
+        // Fixed position, so the chunk is already generated after the first run. The test world is reused
+        // between runs, so leads left by earlier runs may be there: the test compares counts before and after.
         BlockPos netherPos = new BlockPos(0, 64, 0);
+        AABB netherArea = new AABB(netherPos).inflate(3);
         ChunkPos netherChunk = new ChunkPos(netherPos);
         nether.setChunkForced(netherChunk.x, netherChunk.z, true);
         nether.getChunk(netherPos);
@@ -234,8 +274,12 @@ public final class SummonGameTests implements FabricGameTest {
         wolf.tame(player);
         wolf.setOrderedToSit(true);
         wolf.setInSittingPose(true);
+        BlockPos netherFence = netherPos.offset(1, 0, 0);
+        nether.setBlockAndUpdate(netherFence, Blocks.OAK_FENCE.defaultBlockState());
+        wolf.setLeashedTo(LeashFenceKnotEntity.getOrCreateKnot(nether, netherFence), true);
         UUID uuid = wolf.getUUID();
 
+        AtomicInteger leadsBefore = new AtomicInteger();
         AtomicReference<SummonResult> disabled = new AtomicReference<>();
         AtomicReference<SummonResult> enabled = new AtomicReference<>();
         helper.onEachTick(() -> {
@@ -243,6 +287,7 @@ public final class SummonGameTests implements FabricGameTest {
             if (disabled.get() != null || nether.getEntity(uuid) == null) {
                 return;
             }
+            leadsBefore.set(countLeads(nether, netherArea));
             SummonService.summon(player, uuid, disabled::set);
             FsConfig.ALLOW_CROSS_DIMENSION.set(true);
             try {
@@ -261,6 +306,10 @@ public final class SummonGameTests implements FabricGameTest {
             assertNear(helper, summoned, player, 4.5);
             helper.assertTrue(nether.getEntity(uuid) == null, "wolf must not remain in the nether");
             helper.assertValueEqual(countWithUuid(level, uuid), 1, "entities with the wolf's UUID");
+            helper.assertFalse(((Wolf) summoned).isLeashed(), "leash should be broken");
+            // Vanilla drops nothing on dimension change; the mod breaks the leash first, so it drops where the wolf was.
+            helper.assertValueEqual(countLeads(nether, netherArea) - leadsBefore.get(), 1, "leads dropped in the nether");
+            helper.assertValueEqual(countLeads(level, summoned.getBoundingBox().inflate(3)), 0, "leads dropped at the player");
             nether.setChunkForced(netherChunk.x, netherChunk.z, false);
             removePlayer(player);
         });

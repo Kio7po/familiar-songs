@@ -1,5 +1,6 @@
 package io.github.kio7po.familiarsongs.tracking;
 
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
@@ -17,32 +18,41 @@ public final class LocationTracker {
     private LocationTracker() {
     }
 
+    /** Registers the entity load/unload listeners and the periodic refresh. */
     public static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> record(entity));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
-            Entity.RemovalReason reason = entity.getRemovalReason();
-            // Death and discard are handled by the link rules (increment 2).
-            // CHANGED_DIMENSION: the new instance fires ENTITY_LOAD in the target level.
-            if (reason == null || !reason.shouldSave() && reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
-                return;
+            if (isStoredAway(entity.getRemovalReason())) {
+                record(entity);
             }
-            record(entity);
         });
         ServerTickEvents.END_SERVER_TICK.register(LocationTracker::refresh);
     }
 
+    /**
+     * Whether the entity left the world but still exists in storage: saved with its chunk, or saved
+     * inside the data of a player who logged out while riding it.
+     * Other reasons are ignored here: death and discard are handled by the link rules (increment 2),
+     * and on CHANGED_DIMENSION the new instance fires ENTITY_LOAD in the target level.
+     */
+    private static boolean isStoredAway(Entity.RemovalReason reason) {
+        return reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
+    }
+
+    /** Stores the entity's current location if it is tracked. */
     private static void record(Entity entity) {
         if (entity.level() instanceof ServerLevel level) {
             LocationStore.get(level.getServer()).updateIfTracked(entity.getUUID(), KnownLocation.of(entity));
         }
     }
 
+    /** Every {@value #REFRESH_INTERVAL_TICKS} ticks, stores the location of every tracked entity that is loaded. */
     private static void refresh(MinecraftServer server) {
         if (server.getTickCount() % REFRESH_INTERVAL_TICKS != 0) {
             return;
         }
         LocationStore store = LocationStore.get(server);
-        for (var uuid : store.all().keySet().toArray(new java.util.UUID[0])) {
+        for (UUID uuid : store.all().keySet().toArray(new UUID[0])) {
             Entity entity = findLoaded(server, uuid);
             if (entity != null) {
                 store.put(uuid, KnownLocation.of(entity));
@@ -51,7 +61,7 @@ public final class LocationTracker {
     }
 
     /** Finds a loaded, non-removed entity by UUID in any dimension. */
-    public static Entity findLoaded(MinecraftServer server, java.util.UUID uuid) {
+    public static Entity findLoaded(MinecraftServer server, UUID uuid) {
         for (ServerLevel level : server.getAllLevels()) {
             Entity entity = level.getEntity(uuid);
             if (entity != null && !entity.isRemoved()) {
