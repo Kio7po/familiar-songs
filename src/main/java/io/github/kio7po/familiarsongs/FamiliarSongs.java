@@ -3,8 +3,9 @@ package io.github.kio7po.familiarsongs;
 import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
 import io.github.kio7po.familiarsongs.command.FsCommands;
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.link.LinkService;
 import io.github.kio7po.familiarsongs.summon.SummonService;
-import io.github.kio7po.familiarsongs.tracking.LocationTracker;
+import io.github.kio7po.familiarsongs.tracking.EntityTracker;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.config.ModConfig;
@@ -22,8 +23,9 @@ public final class FamiliarSongs implements ModInitializer {
     @Override
     public void onInitialize() {
         NeoForgeConfigRegistry.INSTANCE.register(MOD_ID, ModConfig.Type.SERVER, FsConfig.SPEC);
-        LocationTracker.register();
+        EntityTracker.register();
         SummonService.register();
+        LinkService.register();
         FsCommands.register();
     }
 }

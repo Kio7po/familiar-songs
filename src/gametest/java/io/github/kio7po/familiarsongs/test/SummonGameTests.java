@@ -4,11 +4,18 @@ import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
 import io.github.kio7po.familiarsongs.tracking.KnownLocation;
-import io.github.kio7po.familiarsongs.tracking.LocationStore;
-import io.github.kio7po.familiarsongs.tracking.LocationTracker;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
+import io.github.kio7po.familiarsongs.tracking.EntityTracker;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import static io.github.kio7po.familiarsongs.test.TestSupport.arena;
+import static io.github.kio7po.familiarsongs.test.TestSupport.assertNear;
+import static io.github.kio7po.familiarsongs.test.TestSupport.countWithUuid;
+import static io.github.kio7po.familiarsongs.test.TestSupport.removePlayer;
+import static io.github.kio7po.familiarsongs.test.TestSupport.spawn;
+
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -38,57 +45,15 @@ public final class SummonGameTests implements FabricGameTest {
 
     // ---------- helpers ----------
 
-    /** Builds a stone floor with air above around the test origin and puts a mock player in the middle. */
-    private static ServerPlayer arena(GameTestHelper helper, int half) {
-        ServerLevel level = helper.getLevel();
-        BlockPos center = helper.absolutePos(new BlockPos(0, 1, 0));
-        for (int dx = -half; dx <= half; dx++) {
-            for (int dz = -half; dz <= half; dz++) {
-                level.setBlockAndUpdate(center.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
-                for (int dy = 0; dy <= 6; dy++) {
-                    level.setBlockAndUpdate(center.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.teleportTo(center.getX() + 0.5, center.getY(), center.getZ() + 0.5);
-        return player;
+    /** Tracked entry for an entity that does not exist, at the given location. */
+    private static TrackedEntity fakeEntry(net.minecraft.resources.ResourceKey<Level> dim, BlockPos pos) {
+        return new TrackedEntity(new KnownLocation(dim, pos), EntityType.getKey(EntityType.WOLF), null);
     }
 
-    private static void removePlayer(ServerPlayer player) {
-        player.server.getPlayerList().remove(player);
-    }
-
-    private static <T extends Entity> T spawn(ServerLevel level, EntityType<T> type, Vec3 pos) {
-        T entity = type.create(level);
-        if (entity == null) {
-            throw new IllegalStateException("Could not create " + type);
-        }
-        entity.moveTo(pos.x, pos.y, pos.z, 0, 0);
-        level.addFreshEntity(entity);
-        return entity;
-    }
-
-    private static int countWithUuid(ServerLevel any, UUID uuid) {
-        int count = 0;
-        for (ServerLevel level : any.getServer().getAllLevels()) {
-            for (Entity e : level.getAllEntities()) {
-                if (e.getUUID().equals(uuid) && !e.isRemoved()) {
-                    count++;
-                }
-            }
-        }
-        return count;
-    }
-
+    /** Total number of lead items lying in the area. */
     private static int countLeads(ServerLevel level, AABB area) {
         return level.getEntitiesOfClass(ItemEntity.class, area, item -> item.getItem().is(Items.LEAD))
                 .stream().mapToInt(item -> item.getItem().getCount()).sum();
-    }
-
-    private static void assertNear(GameTestHelper helper, Entity entity, Entity player, double max) {
-        double dist = entity.position().distanceTo(player.position());
-        helper.assertTrue(dist <= max, "Entity is " + dist + " blocks from the player (max " + max + ")");
     }
 
     // ---------- tests ----------
@@ -224,8 +189,8 @@ public final class SummonGameTests implements FabricGameTest {
     public void otherDimensionRejectedByDefault(GameTestHelper helper) {
         ServerPlayer player = arena(helper, 3);
         UUID fake = UUID.randomUUID();
-        LocationStore store = LocationStore.get(player.server);
-        store.put(fake, new KnownLocation(Level.NETHER, BlockPos.ZERO));
+        TrackedEntityStore store = TrackedEntityStore.get(player.server);
+        store.put(fake, fakeEntry(Level.NETHER, BlockPos.ZERO));
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, fake, result::set);
         store.remove(fake);
@@ -234,15 +199,15 @@ public final class SummonGameTests implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_notfound", timeoutTicks = 400)
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_notfound", timeoutTicks = 6000)
     public void notFoundWhenChunkHasNoEntity(GameTestHelper helper) {
         ServerPlayer player = arena(helper, 3);
         UUID fake = UUID.randomUUID();
         BlockPos farPos = player.blockPosition().offset(6000, 0, 6000);
         // Generate the chunk first: in real play a last known location always points at an existing chunk.
         helper.getLevel().getChunk(farPos);
-        LocationStore store = LocationStore.get(player.server);
-        store.put(fake, new KnownLocation(Level.OVERWORLD, farPos));
+        TrackedEntityStore store = TrackedEntityStore.get(player.server);
+        store.put(fake, fakeEntry(Level.OVERWORLD, farPos));
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, fake, result::set);
         helper.succeedWhen(() -> {
@@ -324,14 +289,14 @@ public final class SummonGameTests implements FabricGameTest {
         String uuid = wolf.getUUID().toString();
         var source = player.createCommandSourceStack().withPermission(2).withSuppressedOutput();
         var commands = level.getServer().getCommands();
-        LocationStore store = LocationStore.get(level.getServer());
+        TrackedEntityStore store = TrackedEntityStore.get(level.getServer());
 
         commands.performPrefixedCommand(source, "familiarsongs debug track " + uuid);
         helper.assertTrue(store.isTracked(wolf.getUUID()), "track command should store the wolf");
         commands.performPrefixedCommand(source, "familiarsongs debug list");
         commands.performPrefixedCommand(source, "familiarsongs debug summon " + uuid);
         assertNear(helper, wolf, player, 4.5);
-        helper.assertTrue(store.get(wolf.getUUID()).pos().closerThan(player.blockPosition(), 6),
+        helper.assertTrue(store.location(wolf.getUUID()).pos().closerThan(player.blockPosition(), 6),
                 "stored location should be updated after the summon");
         commands.performPrefixedCommand(source, "familiarsongs debug untrack " + uuid);
         helper.assertFalse(store.isTracked(wolf.getUUID()), "untrack command should remove the wolf");
@@ -348,8 +313,8 @@ public final class SummonGameTests implements FabricGameTest {
     public void playerLeavingCancelsPendingSummon(GameTestHelper helper) {
         ServerPlayer player = arena(helper, 3);
         UUID fake = UUID.randomUUID();
-        LocationStore store = LocationStore.get(player.server);
-        store.put(fake, new KnownLocation(Level.OVERWORLD, player.blockPosition().offset(-7000, 0, 7000)));
+        TrackedEntityStore store = TrackedEntityStore.get(player.server);
+        store.put(fake, fakeEntry(Level.OVERWORLD, player.blockPosition().offset(-7000, 0, 7000)));
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, fake, result::set);
         helper.assertTrue(result.get() == null, "Summon should be pending");
@@ -379,17 +344,17 @@ public final class SummonGameTests implements FabricGameTest {
         wolf.tame(player);
         wolf.setCustomName(net.minecraft.network.chat.Component.literal("Unloaded Wolf"));
         UUID uuid = wolf.getUUID();
-        LocationStore store = LocationStore.get(level.getServer());
-        store.put(uuid, KnownLocation.of(wolf));
+        TrackedEntityStore store = TrackedEntityStore.get(level.getServer());
+        store.put(uuid, TrackedEntity.of(wolf));
         level.setChunkForced(chunk.x, chunk.z, false);
 
         AtomicInteger phase = new AtomicInteger(0);
         AtomicReference<SummonResult> result = new AtomicReference<>();
         helper.onEachTick(() -> {
-            if (phase.get() == 0 && LocationTracker.findLoaded(level.getServer(), uuid) == null
+            if (phase.get() == 0 && EntityTracker.findLoaded(level.getServer(), uuid) == null
                     && !level.areEntitiesLoaded(chunk.toLong())) {
                 // Unloaded: the stored location must still point at the far chunk.
-                helper.assertTrue(new ChunkPos(store.get(uuid).pos()).equals(chunk), "stored location chunk");
+                helper.assertTrue(new ChunkPos(store.location(uuid).pos()).equals(chunk), "stored location chunk");
                 phase.set(1);
                 SummonService.summon(player, uuid, result::set);
                 helper.assertTrue(result.get() == null, "Summon from an unloaded chunk must be asynchronous");

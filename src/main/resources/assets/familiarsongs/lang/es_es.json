@@ -12,5 +12,22 @@
   "familiarsongs.command.track.player": "No se puede rastrear a jugadores.",
   "familiarsongs.command.untrack.ok": "Se ha dejado de rastrear a %s.",
   "familiarsongs.command.not_tracked": "Esa entidad no está rastreada.",
-  "familiarsongs.command.list.header": "Entidades rastreadas: %s"
+  "familiarsongs.command.list.header": "Entidades rastreadas: %s",
+  "familiarsongs.summon.on_shoulder": "%s no puede ser invocado ahora mismo.",
+  "familiarsongs.summon.not_owner": "%s ya no es tuyo. Se ha eliminado su vínculo.",
+  "familiarsongs.link.ok": "%s ahora está vinculado a la melodía %s.",
+  "familiarsongs.link.replaced": "%s ahora está vinculado a la melodía %s. Se ha desvinculado a %s.",
+  "familiarsongs.link.not_linkable": "%s no se puede vincular.",
+  "familiarsongs.link.not_your_pet": "%s no es tu mascota.",
+  "familiarsongs.link.already_linked": "%s ya está vinculado.",
+  "familiarsongs.link.limit_reached": "Has alcanzado el máximo de %s vínculos. Elimina uno del libro de partituras primero.",
+  "familiarsongs.link.wrong_length": "Las melodías deben tener %s notas.",
+  "familiarsongs.link.melody_in_use": "Esa melodía ya la usa %s. Al vincular se desvinculará.",
+  "familiarsongs.link.died": "%s ha muerto. Se ha eliminado su vínculo.",
+  "familiarsongs.link.unlinked": "%s ha sido desvinculado.",
+  "familiarsongs.command.invalid_melody": "Melodía no válida: usa los dígitos del 1 al 5 (1 = D5, 2 = F5, 3 = A5, 4 = B5, 5 = D6).",
+  "familiarsongs.command.no_match": "Ningún vínculo usa la melodía %s.",
+  "familiarsongs.command.links.header": "%s tiene %s de %s vínculos:",
+  "familiarsongs.command.links.entry": " - %s: %s",
+  "familiarsongs.command.link.confirm_hint": "Ejecuta de nuevo el comando terminando con \"replace\" para confirmar."
 }

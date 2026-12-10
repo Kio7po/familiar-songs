@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "Familiar Songs Game Tests",
   "environment": "*",
-  "entrypoints": { "fabric-gametest": ["io.github.kio7po.familiarsongs.test.SummonGameTests"] },
+  "entrypoints": { "fabric-gametest": ["io.github.kio7po.familiarsongs.test.SummonGameTests", "io.github.kio7po.familiarsongs.test.LinkGameTests"] },
   "depends": { "familiarsongs": "*" }
 }

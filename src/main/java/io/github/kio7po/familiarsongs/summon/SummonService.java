@@ -3,8 +3,9 @@ package io.github.kio7po.familiarsongs.summon;
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.tracking.KnownLocation;
-import io.github.kio7po.familiarsongs.tracking.LocationStore;
-import io.github.kio7po.familiarsongs.tracking.LocationTracker;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
+import io.github.kio7po.familiarsongs.tracking.EntityTracker;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -16,6 +17,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.Util;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,11 +60,17 @@ public final class SummonService {
         });
     }
 
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, Consumer)} with no extra check. */
+    public static void summon(ServerPlayer player, UUID target, Consumer<SummonResult> callback) {
+        summon(player, target, SummonCheck.NONE, callback);
+    }
+
     /**
      * Summons the entity with UUID {@code target} next to {@code player}.
+     * {@code check} runs on the loaded entity right before it is moved.
      * The callback is always called exactly once: immediately, or on a later tick if the entity's chunk must be loaded.
      */
-    public static void summon(ServerPlayer player, UUID target, Consumer<SummonResult> callback) {
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
             callback.accept(SummonResult.ALREADY_IN_PROGRESS);
             return;
@@ -73,13 +81,17 @@ public final class SummonService {
         };
         MinecraftServer server = player.server;
 
-        Entity loaded = LocationTracker.findLoaded(server, target);
+        Entity loaded = EntityTracker.findLoaded(server, target);
         if (loaded != null) {
-            done.accept(moveToPlayer(loaded, player));
+            done.accept(moveToPlayer(loaded, player, check));
+            return;
+        }
+        if (isOnAPlayersShoulder(server, target)) {
+            done.accept(SummonResult.ON_SHOULDER);
             return;
         }
 
-        KnownLocation location = LocationStore.get(server).get(target);
+        KnownLocation location = TrackedEntityStore.get(server).location(target);
         if (location == null) {
             done.accept(SummonResult.UNKNOWN);
             return;
@@ -96,7 +108,7 @@ public final class SummonService {
         ChunkPos chunk = new ChunkPos(location.pos());
         level.getChunkSource().addRegionTicket(TICKET, chunk, TICKET_DISTANCE, chunk);
         long deadline = Util.getMillis() + FsConfig.CHUNK_LOAD_TIMEOUT_SECONDS.get() * 1000L;
-        PENDING.add(new PendingSummon(player.getUUID(), target, level, chunk, deadline, done));
+        PENDING.add(new PendingSummon(player.getUUID(), target, check, level, chunk, deadline, done));
     }
 
     /** Polls pending summons; finished ones release their ticket and report their result. */
@@ -119,9 +131,13 @@ public final class SummonService {
      * Moves a loaded entity to a free spot next to the player.
      * Only the entity travels: it leaves its vehicle and passengers behind, and its leash breaks.
      */
-    static SummonResult moveToPlayer(Entity entity, ServerPlayer player) {
+    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check) {
         if (entity.isRemoved() || !entity.isAlive()) {
             return SummonResult.NOT_FOUND;
+        }
+        Optional<SummonResult> rejected = check.check(entity);
+        if (rejected.isPresent()) {
+            return rejected.get();
         }
         ServerLevel targetLevel = player.serverLevel();
         boolean crossDimension = entity.level() != targetLevel;
@@ -154,8 +170,25 @@ public final class SummonService {
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
         stopMotion(arrived);
-        LocationStore.get(player.server).updateIfTracked(uuid, KnownLocation.of(arrived));
+        TrackedEntityStore.get(player.server).updateIfTracked(uuid, TrackedEntity.of(arrived));
         return SummonResult.SUCCESS;
+    }
+
+    /**
+     * Whether an online player carries the entity on a shoulder. A shouldered parrot is not an entity
+     * in the world: it is stored inside the player's data until it jumps off.
+     */
+    private static boolean isOnAPlayersShoulder(MinecraftServer server, UUID entity) {
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            if (isUuid(p.getShoulderEntityLeft(), entity) || isUuid(p.getShoulderEntityRight(), entity)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isUuid(CompoundTag shoulderEntity, UUID entity) {
+        return shoulderEntity.hasUUID("UUID") && shoulderEntity.getUUID("UUID").equals(entity);
     }
 
     /** Leaves the vehicle and ejects passengers. Returns false if the entity is still attached to another one. */
@@ -192,6 +225,7 @@ public final class SummonService {
     private static final class PendingSummon {
         private final UUID player;
         private final UUID target;
+        private final SummonCheck check;
         private final ServerLevel level;
         private final ChunkPos chunk;
         /** Real-time deadline ({@link Util#getMillis()}), so it behaves the same with /tick sprint. */
@@ -199,10 +233,11 @@ public final class SummonService {
         private final Consumer<SummonResult> callback;
         private boolean ticketReleased;
 
-        PendingSummon(UUID player, UUID target, ServerLevel level, ChunkPos chunk, long deadline,
+        PendingSummon(UUID player, UUID target, SummonCheck check, ServerLevel level, ChunkPos chunk, long deadline,
                       Consumer<SummonResult> callback) {
             this.player = player;
             this.target = target;
+            this.check = check;
             this.level = level;
             this.chunk = chunk;
             this.deadline = deadline;
@@ -215,9 +250,9 @@ public final class SummonService {
             if (p == null || !p.isAlive() || p.hasDisconnected()) {
                 return Optional.of(SummonResult.CANCELLED);
             }
-            Entity entity = LocationTracker.findLoaded(server, target);
+            Entity entity = EntityTracker.findLoaded(server, target);
             if (entity != null) {
-                return Optional.of(moveToPlayer(entity, p));
+                return Optional.of(moveToPlayer(entity, p, check));
             }
             if (level.areEntitiesLoaded(chunk.toLong())) {
                 // The chunk's entities are loaded and the entity is not among them.
