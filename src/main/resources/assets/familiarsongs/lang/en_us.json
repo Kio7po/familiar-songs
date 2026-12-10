@@ -12,5 +12,22 @@
   "familiarsongs.command.track.player": "Players cannot be tracked.",
   "familiarsongs.command.untrack.ok": "Stopped tracking %s.",
   "familiarsongs.command.not_tracked": "That entity is not tracked.",
-  "familiarsongs.command.list.header": "Tracked entities: %s"
+  "familiarsongs.command.list.header": "Tracked entities: %s",
+  "familiarsongs.summon.unavailable": "%s cannot be summoned right now.",
+  "familiarsongs.summon.not_owner": "%s is no longer yours. Its link has been removed.",
+  "familiarsongs.link.ok": "%s is now linked to the melody %s.",
+  "familiarsongs.link.replaced": "%s is now linked to the melody %s. %s has been unlinked.",
+  "familiarsongs.link.not_linkable": "%s cannot be linked.",
+  "familiarsongs.link.not_your_pet": "%s is not your pet.",
+  "familiarsongs.link.already_linked": "%s is already linked.",
+  "familiarsongs.link.limit_reached": "You have reached the maximum of %s links. Remove one from the music sheet book first.",
+  "familiarsongs.link.wrong_length": "Melodies must have %s notes.",
+  "familiarsongs.link.melody_in_use": "That melody is already used by %s. Linking will unlink it.",
+  "familiarsongs.link.died": "%s has died. Its link has been removed.",
+  "familiarsongs.link.unlinked": "%s has been unlinked.",
+  "familiarsongs.command.invalid_melody": "Invalid melody. Use one character per note: %s.",
+  "familiarsongs.command.no_match": "No link uses the melody %s.",
+  "familiarsongs.command.links.header": "%s has %s of %s links:",
+  "familiarsongs.command.links.entry": " - %s: %s",
+  "familiarsongs.command.link.confirm_hint": "Run the command again ending with \"replace\" to confirm."
 }

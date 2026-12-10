@@ -8,14 +8,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Keeps {@link LocationStore} up to date for tracked entities:
+ * Keeps {@link TrackedEntityStore} up to date for tracked entities:
  * on load, on unload (chunk unload) and periodically while loaded,
  * so the stored position is reasonably fresh even after a crash.
  */
-public final class LocationTracker {
+public final class EntityTracker {
     private static final int REFRESH_INTERVAL_TICKS = 100;
 
-    private LocationTracker() {
+    private EntityTracker() {
     }
 
     /** Registers the entity load/unload listeners and the periodic refresh. */
@@ -26,7 +26,7 @@ public final class LocationTracker {
                 record(entity);
             }
         });
-        ServerTickEvents.END_SERVER_TICK.register(LocationTracker::refresh);
+        ServerTickEvents.END_SERVER_TICK.register(EntityTracker::refresh);
     }
 
     /**
@@ -42,7 +42,7 @@ public final class LocationTracker {
     /** Stores the entity's current location if it is tracked. */
     private static void record(Entity entity) {
         if (entity.level() instanceof ServerLevel level) {
-            LocationStore.get(level.getServer()).updateIfTracked(entity.getUUID(), KnownLocation.of(entity));
+            TrackedEntityStore.get(level.getServer()).updateIfTracked(entity.getUUID(), TrackedEntity.of(entity));
         }
     }
 
@@ -51,11 +51,11 @@ public final class LocationTracker {
         if (server.getTickCount() % REFRESH_INTERVAL_TICKS != 0) {
             return;
         }
-        LocationStore store = LocationStore.get(server);
+        TrackedEntityStore store = TrackedEntityStore.get(server);
         for (UUID uuid : store.all().keySet().toArray(new UUID[0])) {
             Entity entity = findLoaded(server, uuid);
             if (entity != null) {
-                store.put(uuid, KnownLocation.of(entity));
+                store.put(uuid, TrackedEntity.of(entity));
             }
         }
     }

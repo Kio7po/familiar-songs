@@ -1,10 +1,13 @@
 package io.github.kio7po.familiarsongs.summon;
 
+import static io.github.kio7po.familiarsongs.summon.SummonResult.failure;
+
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.tracking.KnownLocation;
-import io.github.kio7po.familiarsongs.tracking.LocationStore;
-import io.github.kio7po.familiarsongs.tracking.LocationTracker;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
+import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
+import io.github.kio7po.familiarsongs.tracking.EntityTracker;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -40,6 +43,8 @@ public final class SummonService {
     private static final int TICKET_DISTANCE = 1;
 
     private static final List<PendingSummon> PENDING = new ArrayList<>();
+    /** Places other than the world where an entity can be stored; see {@link EntityHolderCheck}. */
+    private static final List<EntityHolderCheck> HOLDER_CHECKS = new ArrayList<>(List.of(new ShoulderHolderCheck()));
     /** Entities with a summon in progress, to reject a second summon of the same entity. */
     private static final Set<UUID> IN_PROGRESS = new HashSet<>();
 
@@ -58,13 +63,24 @@ public final class SummonService {
         });
     }
 
+    /** Adds a place where entities can be held outside the world (e.g. another mod's capture item). */
+    public static void addHolderCheck(EntityHolderCheck check) {
+        HOLDER_CHECKS.add(check);
+    }
+
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, Consumer)} with no extra check. */
+    public static void summon(ServerPlayer player, UUID target, Consumer<SummonResult> callback) {
+        summon(player, target, SummonCheck.NONE, callback);
+    }
+
     /**
      * Summons the entity with UUID {@code target} next to {@code player}.
+     * {@code check} runs on the loaded entity right before it is moved.
      * The callback is always called exactly once: immediately, or on a later tick if the entity's chunk must be loaded.
      */
-    public static void summon(ServerPlayer player, UUID target, Consumer<SummonResult> callback) {
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
-            callback.accept(SummonResult.ALREADY_IN_PROGRESS);
+            callback.accept(failure(SummonFailure.ALREADY_IN_PROGRESS));
             return;
         }
         Consumer<SummonResult> done = result -> {
@@ -73,30 +89,34 @@ public final class SummonService {
         };
         MinecraftServer server = player.server;
 
-        Entity loaded = LocationTracker.findLoaded(server, target);
+        Entity loaded = EntityTracker.findLoaded(server, target);
         if (loaded != null) {
-            done.accept(moveToPlayer(loaded, player));
+            done.accept(moveToPlayer(loaded, player, check));
+            return;
+        }
+        if (isHeldOutsideTheWorld(server, target)) {
+            done.accept(failure(SummonFailure.UNAVAILABLE));
             return;
         }
 
-        KnownLocation location = LocationStore.get(server).get(target);
+        KnownLocation location = TrackedEntityStore.get(server).location(target);
         if (location == null) {
-            done.accept(SummonResult.UNKNOWN);
+            done.accept(failure(SummonFailure.UNKNOWN));
             return;
         }
         if (!location.dimension().equals(player.level().dimension()) && !FsConfig.ALLOW_CROSS_DIMENSION.get()) {
-            done.accept(SummonResult.OTHER_DIMENSION);
+            done.accept(failure(SummonFailure.OTHER_DIMENSION));
             return;
         }
         ServerLevel level = server.getLevel(location.dimension());
         if (level == null) {
-            done.accept(SummonResult.NOT_FOUND);
+            done.accept(failure(SummonFailure.NOT_FOUND));
             return;
         }
         ChunkPos chunk = new ChunkPos(location.pos());
         level.getChunkSource().addRegionTicket(TICKET, chunk, TICKET_DISTANCE, chunk);
         long deadline = Util.getMillis() + FsConfig.CHUNK_LOAD_TIMEOUT_SECONDS.get() * 1000L;
-        PENDING.add(new PendingSummon(player.getUUID(), target, level, chunk, deadline, done));
+        PENDING.add(new PendingSummon(player.getUUID(), target, check, level, chunk, deadline, done));
     }
 
     /** Polls pending summons; finished ones release their ticket and report their result. */
@@ -119,22 +139,26 @@ public final class SummonService {
      * Moves a loaded entity to a free spot next to the player.
      * Only the entity travels: it leaves its vehicle and passengers behind, and its leash breaks.
      */
-    static SummonResult moveToPlayer(Entity entity, ServerPlayer player) {
+    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check) {
         if (entity.isRemoved() || !entity.isAlive()) {
-            return SummonResult.NOT_FOUND;
+            return failure(SummonFailure.NOT_FOUND);
+        }
+        Optional<SummonFailure> rejected = check.check(entity);
+        if (rejected.isPresent()) {
+            return failure(rejected.get());
         }
         ServerLevel targetLevel = player.serverLevel();
         boolean crossDimension = entity.level() != targetLevel;
         if (crossDimension && !FsConfig.ALLOW_CROSS_DIMENSION.get()) {
-            return SummonResult.OTHER_DIMENSION;
+            return failure(SummonFailure.OTHER_DIMENSION);
         }
         Optional<Vec3> spot = SpotFinder.find(targetLevel, player, entity,
                 FsConfig.SUMMON_SEARCH_RADIUS.get(), FsConfig.REQUIRE_SOLID_GROUND.get());
         if (spot.isEmpty()) {
-            return SummonResult.NO_ROOM;
+            return failure(SummonFailure.NO_ROOM);
         }
         if (!detach(entity)) {
-            return SummonResult.CANNOT_SUMMON;
+            return failure(SummonFailure.CANNOT_SUMMON);
         }
         if (crossDimension) {
             // Vanilla breaks the leash WITHOUT dropping the item when an entity changes dimension.
@@ -149,13 +173,23 @@ public final class SummonService {
         Entity arrived = targetLevel.getEntity(uuid);
         if (!moved || arrived == null || arrived.isRemoved()) {
             FamiliarSongs.LOGGER.warn("Summon of {} failed: teleport did not complete", uuid);
-            return SummonResult.CANNOT_SUMMON;
+            return failure(SummonFailure.CANNOT_SUMMON);
         }
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
         stopMotion(arrived);
-        LocationStore.get(player.server).updateIfTracked(uuid, KnownLocation.of(arrived));
+        TrackedEntityStore.get(player.server).updateIfTracked(uuid, TrackedEntity.of(arrived));
         return SummonResult.SUCCESS;
+    }
+
+    /** Whether any registered {@link EntityHolderCheck} says the entity is held outside the world. */
+    private static boolean isHeldOutsideTheWorld(MinecraftServer server, UUID entity) {
+        for (EntityHolderCheck check : HOLDER_CHECKS) {
+            if (check.isHeld(server, entity)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Leaves the vehicle and ejects passengers. Returns false if the entity is still attached to another one. */
@@ -192,6 +226,7 @@ public final class SummonService {
     private static final class PendingSummon {
         private final UUID player;
         private final UUID target;
+        private final SummonCheck check;
         private final ServerLevel level;
         private final ChunkPos chunk;
         /** Real-time deadline ({@link Util#getMillis()}), so it behaves the same with /tick sprint. */
@@ -199,10 +234,11 @@ public final class SummonService {
         private final Consumer<SummonResult> callback;
         private boolean ticketReleased;
 
-        PendingSummon(UUID player, UUID target, ServerLevel level, ChunkPos chunk, long deadline,
+        PendingSummon(UUID player, UUID target, SummonCheck check, ServerLevel level, ChunkPos chunk, long deadline,
                       Consumer<SummonResult> callback) {
             this.player = player;
             this.target = target;
+            this.check = check;
             this.level = level;
             this.chunk = chunk;
             this.deadline = deadline;
@@ -213,18 +249,18 @@ public final class SummonService {
         Optional<SummonResult> poll(MinecraftServer server) {
             ServerPlayer p = server.getPlayerList().getPlayer(player);
             if (p == null || !p.isAlive() || p.hasDisconnected()) {
-                return Optional.of(SummonResult.CANCELLED);
+                return Optional.of(failure(SummonFailure.CANCELLED));
             }
-            Entity entity = LocationTracker.findLoaded(server, target);
+            Entity entity = EntityTracker.findLoaded(server, target);
             if (entity != null) {
-                return Optional.of(moveToPlayer(entity, p));
+                return Optional.of(moveToPlayer(entity, p, check));
             }
             if (level.areEntitiesLoaded(chunk.toLong())) {
                 // The chunk's entities are loaded and the entity is not among them.
-                return Optional.of(SummonResult.NOT_FOUND);
+                return Optional.of(failure(SummonFailure.NOT_FOUND));
             }
             if (Util.getMillis() >= deadline) {
-                return Optional.of(SummonResult.TIMEOUT);
+                return Optional.of(failure(SummonFailure.TIMEOUT));
             }
             return Optional.empty();
         }
