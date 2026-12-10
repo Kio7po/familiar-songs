@@ -3,6 +3,7 @@ package io.github.kio7po.familiarsongs.link;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.notice.Notices;
 import io.github.kio7po.familiarsongs.summon.SummonCheck;
+import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
@@ -115,9 +116,9 @@ public final class LinkService {
         if (link.isEmpty()) {
             return false;
         }
-        SummonCheck ownership = entity -> isOwner(player, entity) ? Optional.empty() : Optional.of(SummonResult.NOT_OWNER);
+        SummonCheck ownership = entity -> isOwner(player, entity) ? Optional.empty() : Optional.of(SummonFailure.NOT_OWNER);
         SummonService.summon(player, link.get().entity(), ownership, result -> {
-            if (result == SummonResult.NOT_OWNER) {
+            if (result.equals(SummonResult.failure(SummonFailure.NOT_OWNER))) {
                 unlink(player, melody);
             }
             callback.accept(result);

@@ -12,6 +12,6 @@ public interface SummonCheck {
     /** Accepts every entity. */
     SummonCheck NONE = entity -> Optional.empty();
 
-    /** Returns a failure result to stop the summon, or empty to let it go ahead. */
-    Optional<SummonResult> check(Entity entity);
+    /** Returns the reason to stop the summon, or empty to let it go ahead. A check cannot report a success. */
+    Optional<SummonFailure> check(Entity entity);
 }

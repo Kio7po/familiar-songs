@@ -1,5 +1,7 @@
 package io.github.kio7po.familiarsongs.summon;
 
+import static io.github.kio7po.familiarsongs.summon.SummonResult.failure;
+
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.tracking.KnownLocation;
@@ -78,7 +80,7 @@ public final class SummonService {
      */
     public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
-            callback.accept(SummonResult.ALREADY_IN_PROGRESS);
+            callback.accept(failure(SummonFailure.ALREADY_IN_PROGRESS));
             return;
         }
         Consumer<SummonResult> done = result -> {
@@ -93,22 +95,22 @@ public final class SummonService {
             return;
         }
         if (isHeldOutsideTheWorld(server, target)) {
-            done.accept(SummonResult.UNAVAILABLE);
+            done.accept(failure(SummonFailure.UNAVAILABLE));
             return;
         }
 
         KnownLocation location = TrackedEntityStore.get(server).location(target);
         if (location == null) {
-            done.accept(SummonResult.UNKNOWN);
+            done.accept(failure(SummonFailure.UNKNOWN));
             return;
         }
         if (!location.dimension().equals(player.level().dimension()) && !FsConfig.ALLOW_CROSS_DIMENSION.get()) {
-            done.accept(SummonResult.OTHER_DIMENSION);
+            done.accept(failure(SummonFailure.OTHER_DIMENSION));
             return;
         }
         ServerLevel level = server.getLevel(location.dimension());
         if (level == null) {
-            done.accept(SummonResult.NOT_FOUND);
+            done.accept(failure(SummonFailure.NOT_FOUND));
             return;
         }
         ChunkPos chunk = new ChunkPos(location.pos());
@@ -139,24 +141,24 @@ public final class SummonService {
      */
     static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check) {
         if (entity.isRemoved() || !entity.isAlive()) {
-            return SummonResult.NOT_FOUND;
+            return failure(SummonFailure.NOT_FOUND);
         }
-        Optional<SummonResult> rejected = check.check(entity);
+        Optional<SummonFailure> rejected = check.check(entity);
         if (rejected.isPresent()) {
-            return rejected.get();
+            return failure(rejected.get());
         }
         ServerLevel targetLevel = player.serverLevel();
         boolean crossDimension = entity.level() != targetLevel;
         if (crossDimension && !FsConfig.ALLOW_CROSS_DIMENSION.get()) {
-            return SummonResult.OTHER_DIMENSION;
+            return failure(SummonFailure.OTHER_DIMENSION);
         }
         Optional<Vec3> spot = SpotFinder.find(targetLevel, player, entity,
                 FsConfig.SUMMON_SEARCH_RADIUS.get(), FsConfig.REQUIRE_SOLID_GROUND.get());
         if (spot.isEmpty()) {
-            return SummonResult.NO_ROOM;
+            return failure(SummonFailure.NO_ROOM);
         }
         if (!detach(entity)) {
-            return SummonResult.CANNOT_SUMMON;
+            return failure(SummonFailure.CANNOT_SUMMON);
         }
         if (crossDimension) {
             // Vanilla breaks the leash WITHOUT dropping the item when an entity changes dimension.
@@ -171,7 +173,7 @@ public final class SummonService {
         Entity arrived = targetLevel.getEntity(uuid);
         if (!moved || arrived == null || arrived.isRemoved()) {
             FamiliarSongs.LOGGER.warn("Summon of {} failed: teleport did not complete", uuid);
-            return SummonResult.CANNOT_SUMMON;
+            return failure(SummonFailure.CANNOT_SUMMON);
         }
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
@@ -247,7 +249,7 @@ public final class SummonService {
         Optional<SummonResult> poll(MinecraftServer server) {
             ServerPlayer p = server.getPlayerList().getPlayer(player);
             if (p == null || !p.isAlive() || p.hasDisconnected()) {
-                return Optional.of(SummonResult.CANCELLED);
+                return Optional.of(failure(SummonFailure.CANCELLED));
             }
             Entity entity = EntityTracker.findLoaded(server, target);
             if (entity != null) {
@@ -255,10 +257,10 @@ public final class SummonService {
             }
             if (level.areEntitiesLoaded(chunk.toLong())) {
                 // The chunk's entities are loaded and the entity is not among them.
-                return Optional.of(SummonResult.NOT_FOUND);
+                return Optional.of(failure(SummonFailure.NOT_FOUND));
             }
             if (Util.getMillis() >= deadline) {
-                return Optional.of(SummonResult.TIMEOUT);
+                return Optional.of(failure(SummonFailure.TIMEOUT));
             }
             return Optional.empty();
         }

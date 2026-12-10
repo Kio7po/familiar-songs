@@ -12,6 +12,7 @@ import io.github.kio7po.familiarsongs.link.LinkService;
 import io.github.kio7po.familiarsongs.link.LinkStore;
 import io.github.kio7po.familiarsongs.link.Melody;
 import io.github.kio7po.familiarsongs.notice.NoticeStore;
+import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
@@ -200,7 +201,7 @@ public final class LinkGameTests implements FabricGameTest {
         given.setOwnerUUID(second.getUUID());
         AtomicReference<SummonResult> result = new AtomicReference<>();
         LinkService.summon(first, MELODY_A, result::set);
-        helper.assertValueEqual(result.get(), SummonResult.NOT_OWNER, "summon by the old owner");
+        helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.NOT_OWNER), "summon by the old owner");
         helper.assertTrue(store.links(first.getUUID()).isEmpty(), "old owner's link removed");
 
         // The new owner links an entity still linked by the old owner: the old link is removed.
@@ -250,7 +251,7 @@ public final class LinkGameTests implements FabricGameTest {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(result.get() != null, "waiting for the parrot to land on the shoulder");
-            helper.assertValueEqual(result.get(), SummonResult.UNAVAILABLE, "summon result");
+            helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.UNAVAILABLE), "summon result");
             helper.assertTrue(LinkStore.get(level.getServer()).find(player.getUUID(), MELODY_A).isPresent(),
                     "link kept");
             removePlayer(player);

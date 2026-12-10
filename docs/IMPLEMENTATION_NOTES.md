@@ -51,6 +51,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `notice.Notices` / `notice.NoticeStore`: generic chat messages for a player, sent at once if online or queued until their next login. World data `familiarsongs_notices`. Not specific to links.
 - `command`: `FsCommands` builds `/familiarsongs debug`; `TrackingCommands` and `LinkCommands` add each module's subcommands.
 - `summon.SummonCheck`: a check that runs on the loaded entity right before it is moved. `LinkService` uses it for ownership, so `SummonService` still knows nothing about links.
+- `summon.SummonResult` is `Success` or `Failure(SummonFailure reason)`. A `SummonCheck` returns an optional `SummonFailure`, so by its type it cannot report a success.
 
 ### Rules
 - **Linkable**: any entity implementing vanilla `OwnableEntity` whose owner UUID is the player's. Entities without an owner give `NOT_LINKABLE`; owned by someone else, `NOT_YOUR_PET`.

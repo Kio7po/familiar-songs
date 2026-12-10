@@ -1,6 +1,7 @@
 package io.github.kio7po.familiarsongs.test;
 
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
 import io.github.kio7po.familiarsongs.tracking.KnownLocation;
@@ -136,7 +137,7 @@ public final class SummonGameTests implements FabricGameTest {
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, wolf.getUUID(), result::set);
 
-        helper.assertValueEqual(result.get(), SummonResult.NO_ROOM, "summon result");
+        helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.NO_ROOM), "summon result");
         helper.assertTrue(wolf.position().distanceTo(start) < 1, "Wolf must not move");
         removePlayer(player);
         helper.succeed();
@@ -160,7 +161,7 @@ public final class SummonGameTests implements FabricGameTest {
 
         AtomicReference<SummonResult> closed = new AtomicReference<>();
         SummonService.summon(player, wolf.getUUID(), closed::set);
-        helper.assertValueEqual(closed.get(), SummonResult.NO_ROOM, "result with every free spot hidden");
+        helper.assertValueEqual(closed.get(), SummonResult.failure(SummonFailure.NO_ROOM), "result with every free spot hidden");
         helper.assertTrue(wolf.position().distanceTo(start) < 1, "Wolf must not move");
 
         // Open one side: the wolf must appear on the visible side.
@@ -188,7 +189,7 @@ public final class SummonGameTests implements FabricGameTest {
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, held, result::set);
         TrackedEntityStore.get(level.getServer()).remove(held);
-        helper.assertValueEqual(result.get(), SummonResult.UNAVAILABLE, "summon result");
+        helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.UNAVAILABLE), "summon result");
         removePlayer(player);
         helper.succeed();
     }
@@ -198,7 +199,7 @@ public final class SummonGameTests implements FabricGameTest {
         ServerPlayer player = arena(helper, 3);
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, UUID.randomUUID(), result::set);
-        helper.assertValueEqual(result.get(), SummonResult.UNKNOWN, "summon result");
+        helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.UNKNOWN), "summon result");
         removePlayer(player);
         helper.succeed();
     }
@@ -212,7 +213,7 @@ public final class SummonGameTests implements FabricGameTest {
         AtomicReference<SummonResult> result = new AtomicReference<>();
         SummonService.summon(player, fake, result::set);
         store.remove(fake);
-        helper.assertValueEqual(result.get(), SummonResult.OTHER_DIMENSION, "summon result");
+        helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.OTHER_DIMENSION), "summon result");
         removePlayer(player);
         helper.succeed();
     }
@@ -231,7 +232,7 @@ public final class SummonGameTests implements FabricGameTest {
         helper.succeedWhen(() -> {
             helper.assertTrue(result.get() != null, "waiting for result");
             store.remove(fake);
-            helper.assertValueEqual(result.get(), SummonResult.NOT_FOUND, "summon result");
+            helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.NOT_FOUND), "summon result");
             removePlayer(player);
         });
     }
@@ -281,7 +282,7 @@ public final class SummonGameTests implements FabricGameTest {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(disabled.get() != null, "waiting for the wolf to be visible");
-            helper.assertValueEqual(disabled.get(), SummonResult.OTHER_DIMENSION, "result with cross-dimension disabled");
+            helper.assertValueEqual(disabled.get(), SummonResult.failure(SummonFailure.OTHER_DIMENSION), "result with cross-dimension disabled");
             helper.assertValueEqual(enabled.get(), SummonResult.SUCCESS, "result with cross-dimension enabled");
             Entity summoned = level.getEntity(uuid);
             helper.assertTrue(summoned instanceof Wolf, "wolf should now be in the overworld");
@@ -340,7 +341,7 @@ public final class SummonGameTests implements FabricGameTest {
         helper.succeedWhen(() -> {
             helper.assertTrue(result.get() != null, "waiting for result");
             store.remove(fake);
-            helper.assertValueEqual(result.get(), SummonResult.CANCELLED, "summon result");
+            helper.assertValueEqual(result.get(), SummonResult.failure(SummonFailure.CANCELLED), "summon result");
         });
     }
 
