@@ -83,6 +83,10 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Not covered by automated tests
 - Delivery of queued notices at login. The queue itself is tested, but a mock player cannot log out and back in with the same UUID.
 
+## Design rules (all increments)
+- **Never keep an `Entity` reference from one tick to the next: keep its UUID and look it up again** (`ServerLevel#getEntity(UUID)`, a map lookup). The Java object of an entity is replaced when it changes dimension (vanilla creates a new one with the same UUID), and a new one is created when its chunk unloads and loads again. A stored reference would point to an entity that is no longer in the world.
+- For the same reason, `SummonResult.Success` carries no entity. Whoever needs the summoned entity (e.g. for a sound or particles) looks it up by UUID in the player's level.
+
 ## Testing notes (all increments)
 - The game test world is reused between runs. Tests at fixed positions must not depend on what earlier runs left there.
 - Tests that need chunks to be generated get a large timeout (6000 ticks). The test server runs ticks much faster than 50 ms, so a few hundred ticks can be less than a second.
