@@ -1,0 +1,30 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    version = neoforge_version
+    runs {
+        configureEach {
+            ideName = "NeoForge ${it.name.capitalize()} (${project.path})"
+        }
+        client {
+            client()
+        }
+        server {
+            server()
+        }
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('build/gametest')
+            // Our generator's tests use the familiarsongs_gametest namespace (see FamiliarSongsGameTestsNeoForge).
+            systemProperty('neoforge.enabledGameTestNamespaces', "${mod_id}_gametest")
+        }
+    }
+    mods {
+        "${mod_id}" { sourceSet sourceSets.main }
+        "${mod_id}_gametest" { sourceSet sourceSets.gametest }
+    }
+}

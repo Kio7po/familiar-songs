@@ -1,0 +1,55 @@
+// Conventions shared by every module (common, fabric, neoforge).
+plugins {
+    id 'java-library'
+}
+
+version = mod_version
+group = maven_group
+
+base {
+    archivesName = "${archives_base_name}-${project.name}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(java_version)
+    withSourcesJar()
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup('maven.modrinth') }
+    }
+    // Forge Config API Port's own maven (maven.fuzs.net) is not reachable from every network; this is its GitHub mirror.
+    exclusiveContent {
+        forRepository { maven { name = 'Fuzs'; url = 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } }
+        filter { includeGroup('fuzs.forgeconfigapiport') }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = java_version as int
+}
+
+tasks.withType(ProcessResources).configureEach {
+    var expandProps = [
+            'version'          : version,
+            'mod_id'           : mod_id,
+            'mod_name'         : mod_name,
+            'minecraft_version': minecraft_version,
+            'neoforge_version' : neoforge_version,
+    ]
+    filesMatching(['fabric.mod.json', 'META-INF/neoforge.mods.toml']) {
+        expand expandProps
+    }
+    inputs.properties(expandProps)
+}
