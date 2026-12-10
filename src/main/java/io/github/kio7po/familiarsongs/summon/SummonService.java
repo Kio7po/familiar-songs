@@ -17,7 +17,6 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.Util;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -42,6 +41,8 @@ public final class SummonService {
     private static final int TICKET_DISTANCE = 1;
 
     private static final List<PendingSummon> PENDING = new ArrayList<>();
+    /** Places other than the world where an entity can be stored; see {@link EntityHolderCheck}. */
+    private static final List<EntityHolderCheck> HOLDER_CHECKS = new ArrayList<>(List.of(new ShoulderHolderCheck()));
     /** Entities with a summon in progress, to reject a second summon of the same entity. */
     private static final Set<UUID> IN_PROGRESS = new HashSet<>();
 
@@ -58,6 +59,11 @@ public final class SummonService {
             PENDING.clear();
             IN_PROGRESS.clear();
         });
+    }
+
+    /** Adds a place where entities can be held outside the world (e.g. another mod's capture item). */
+    public static void addHolderCheck(EntityHolderCheck check) {
+        HOLDER_CHECKS.add(check);
     }
 
     /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, Consumer)} with no extra check. */
@@ -86,8 +92,8 @@ public final class SummonService {
             done.accept(moveToPlayer(loaded, player, check));
             return;
         }
-        if (isOnAPlayersShoulder(server, target)) {
-            done.accept(SummonResult.ON_SHOULDER);
+        if (isHeldOutsideTheWorld(server, target)) {
+            done.accept(SummonResult.UNAVAILABLE);
             return;
         }
 
@@ -174,21 +180,14 @@ public final class SummonService {
         return SummonResult.SUCCESS;
     }
 
-    /**
-     * Whether an online player carries the entity on a shoulder. A shouldered parrot is not an entity
-     * in the world: it is stored inside the player's data until it jumps off.
-     */
-    private static boolean isOnAPlayersShoulder(MinecraftServer server, UUID entity) {
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (isUuid(p.getShoulderEntityLeft(), entity) || isUuid(p.getShoulderEntityRight(), entity)) {
+    /** Whether any registered {@link EntityHolderCheck} says the entity is held outside the world. */
+    private static boolean isHeldOutsideTheWorld(MinecraftServer server, UUID entity) {
+        for (EntityHolderCheck check : HOLDER_CHECKS) {
+            if (check.isHeld(server, entity)) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static boolean isUuid(CompoundTag shoulderEntity, UUID entity) {
-        return shoulderEntity.hasUUID("UUID") && shoulderEntity.getUUID("UUID").equals(entity);
     }
 
     /** Leaves the vehicle and ejects passengers. Returns false if the entity is still attached to another one. */

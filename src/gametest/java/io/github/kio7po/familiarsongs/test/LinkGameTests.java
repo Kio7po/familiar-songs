@@ -11,6 +11,7 @@ import io.github.kio7po.familiarsongs.link.LinkResult;
 import io.github.kio7po.familiarsongs.link.LinkService;
 import io.github.kio7po.familiarsongs.link.LinkStore;
 import io.github.kio7po.familiarsongs.link.Melody;
+import io.github.kio7po.familiarsongs.notice.NoticeStore;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
@@ -158,6 +159,7 @@ public final class LinkGameTests implements FabricGameTest {
         ServerPlayer player = arena(helper, 6);
         LinkStore store = LinkStore.get(level.getServer());
         TrackedEntityStore tracked = TrackedEntityStore.get(level.getServer());
+        NoticeStore notices = NoticeStore.get(level.getServer());
 
         // Online owner.
         Wolf wolf = ownedWolf(level, player);
@@ -165,7 +167,7 @@ public final class LinkGameTests implements FabricGameTest {
         wolf.kill();
         helper.assertTrue(store.links(player.getUUID()).isEmpty(), "slot freed after death");
         helper.assertFalse(tracked.isTracked(wolf.getUUID()), "dead wolf no longer tracked");
-        helper.assertTrue(store.takeNotices(player.getUUID()).isEmpty(), "online owner gets no queued notice");
+        helper.assertTrue(notices.take(player.getUUID()).isEmpty(), "online owner gets no queued notice");
 
         // Offline owner: the link is created directly in the store, as if made before the owner logged out.
         UUID offlineOwner = UUID.randomUUID();
@@ -176,9 +178,9 @@ public final class LinkGameTests implements FabricGameTest {
         store.add(offlineOwner, new Link(orphan.getUUID(), MELODY_A));
         tracked.put(orphan.getUUID(), TrackedEntity.of(orphan));
         orphan.kill();
-        List<Component> notices = store.takeNotices(offlineOwner);
-        helper.assertValueEqual(notices.size(), 1, "queued notices for the offline owner");
-        helper.assertTrue(notices.get(0).getString().contains("Rex"), "notice names the entity: " + notices.get(0).getString());
+        List<Component> queued = notices.take(offlineOwner);
+        helper.assertValueEqual(queued.size(), 1, "queued notices for the offline owner");
+        helper.assertTrue(queued.get(0).getString().contains("Rex"), "notice names the entity: " + queued.get(0).getString());
         helper.assertTrue(store.links(offlineOwner).isEmpty(), "offline owner's slot freed");
         removePlayer(player);
         helper.succeed();
@@ -248,7 +250,7 @@ public final class LinkGameTests implements FabricGameTest {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(result.get() != null, "waiting for the parrot to land on the shoulder");
-            helper.assertValueEqual(result.get(), SummonResult.ON_SHOULDER, "summon result");
+            helper.assertValueEqual(result.get(), SummonResult.UNAVAILABLE, "summon result");
             helper.assertTrue(LinkStore.get(level.getServer()).find(player.getUUID(), MELODY_A).isPresent(),
                     "link kept");
             removePlayer(player);
@@ -296,12 +298,18 @@ public final class LinkGameTests implements FabricGameTest {
 
         LinkStore links = new LinkStore();
         links.add(player, new Link(entity, MELODY_A));
-        links.addNotice(player, Component.translatable("familiarsongs.link.died", Component.literal("Rex")));
         LinkStore loadedLinks = LinkStore.fromTag(links.save(new CompoundTag(), registries), registries);
         helper.assertValueEqual(loadedLinks.links(player), List.of(new Link(entity, MELODY_A)), "links after reload");
         helper.assertValueEqual(loadedLinks.findByEntity(entity).map(LinkStore.OwnedLink::player).orElse(null), player,
                 "entity index rebuilt after reload");
-        helper.assertValueEqual(loadedLinks.takeNotices(player).size(), 1, "notices after reload");
+
+        NoticeStore notices = new NoticeStore();
+        Component notice = Component.translatable("familiarsongs.link.died", Component.literal("Rex"));
+        notices.add(player, notice);
+        NoticeStore loadedNotices = NoticeStore.fromTag(notices.save(new CompoundTag(), registries), registries);
+        // Compare the rendered text: vanilla saves plain-text arguments as strings, so the components are not equal.
+        List<String> reloaded = loadedNotices.take(player).stream().map(Component::getString).toList();
+        helper.assertValueEqual(reloaded, List.of(notice.getString()), "notices after reload");
 
         Wolf wolf = spawn(level, EntityType.WOLF, Vec3.atBottomCenterOf(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)));
         wolf.setCustomName(Component.literal("Rex"));

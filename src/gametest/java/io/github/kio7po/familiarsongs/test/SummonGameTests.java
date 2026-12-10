@@ -175,6 +175,24 @@ public final class SummonGameTests implements FabricGameTest {
         helper.succeed();
     }
 
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fs_holder")
+    public void registeredHolderCheckMakesEntityUnavailable(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 3);
+        // Pretend another mod stores this entity in an item. The check only matches this test's UUID,
+        // so it is harmless for other tests even though checks cannot be removed.
+        UUID held = UUID.randomUUID();
+        SummonService.addHolderCheck((server, entity) -> entity.equals(held));
+        TrackedEntityStore.get(level.getServer()).put(held, fakeEntry(Level.OVERWORLD, player.blockPosition()));
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, held, result::set);
+        TrackedEntityStore.get(level.getServer()).remove(held);
+        helper.assertValueEqual(result.get(), SummonResult.UNAVAILABLE, "summon result");
+        removePlayer(player);
+        helper.succeed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = "fs_unknown")
     public void unknownEntity(GameTestHelper helper) {
         ServerPlayer player = arena(helper, 3);

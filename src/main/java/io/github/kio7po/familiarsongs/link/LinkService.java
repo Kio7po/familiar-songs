@@ -1,6 +1,7 @@
 package io.github.kio7po.familiarsongs.link;
 
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.notice.Notices;
 import io.github.kio7po.familiarsongs.summon.SummonCheck;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
@@ -10,7 +11,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,10 +28,9 @@ public final class LinkService {
     private LinkService() {
     }
 
-    /** Registers the death and login listeners. */
+    /** Registers the death listener. */
     public static void register() {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> deliverNotices(handler.getPlayer()));
     }
 
     /**
@@ -145,18 +144,8 @@ public final class LinkService {
         LinkStore store = LinkStore.get(server);
         store.removeByEntity(entity.getUUID()).ifPresent(owned -> {
             TrackedEntityStore.get(server).remove(entity.getUUID());
-            Component message = Component.translatable("familiarsongs.link.died", TrackedEntity.of(entity).displayName());
-            ServerPlayer player = server.getPlayerList().getPlayer(owned.player());
-            if (player != null) {
-                player.sendSystemMessage(message);
-            } else {
-                store.addNotice(owned.player(), message);
-            }
+            Notices.send(server, owned.player(),
+                    Component.translatable("familiarsongs.link.died", TrackedEntity.of(entity).displayName()));
         });
-    }
-
-    /** Sends the messages queued while the player was offline. */
-    private static void deliverNotices(ServerPlayer player) {
-        LinkStore.get(player.server).takeNotices(player.getUUID()).forEach(player::sendSystemMessage);
     }
 }

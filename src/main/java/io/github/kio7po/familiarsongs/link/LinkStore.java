@@ -9,14 +9,12 @@ import java.util.UUID;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * World data: every player's links, and notices waiting for players who were offline.
+ * World data: every player's links.
  * Only stores data; the rules live in {@link LinkService}.
  */
 public final class LinkStore extends SavedData {
@@ -27,8 +25,6 @@ public final class LinkStore extends SavedData {
     private final Map<UUID, List<Link>> links = new HashMap<>();
     /** Index entity → player that linked it. Derived from {@link #links}, not saved. */
     private final Map<UUID, UUID> linkedBy = new HashMap<>();
-    /** Messages for players who were offline when they happened. */
-    private final Map<UUID, List<Component>> pendingNotices = new HashMap<>();
 
     /** A link together with the player it belongs to. */
     public record OwnedLink(UUID player, Link link) {
@@ -90,22 +86,6 @@ public final class LinkStore extends SavedData {
         setDirty();
     }
 
-    /** Queues a message for a player who is offline. */
-    public void addNotice(UUID player, Component message) {
-        pendingNotices.computeIfAbsent(player, k -> new ArrayList<>()).add(message);
-        setDirty();
-    }
-
-    /** Returns and clears the player's queued messages. */
-    public List<Component> takeNotices(UUID player) {
-        List<Component> notices = pendingNotices.remove(player);
-        if (notices == null) {
-            return List.of();
-        }
-        setDirty();
-        return notices;
-    }
-
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         CompoundTag players = new CompoundTag();
@@ -121,13 +101,6 @@ public final class LinkStore extends SavedData {
         });
         tag.put("links", players);
 
-        CompoundTag notices = new CompoundTag();
-        pendingNotices.forEach((player, messages) -> {
-            ListTag list = new ListTag();
-            messages.forEach(m -> list.add(StringTag.valueOf(Component.Serializer.toJson(m, registries))));
-            notices.put(player.toString(), list);
-        });
-        tag.put("notices", notices);
         return tag;
     }
 
@@ -146,19 +119,6 @@ public final class LinkStore extends SavedData {
                 if (entry.hasUUID("entity") && melody.isPresent()) {
                     store.links.computeIfAbsent(player, k -> new ArrayList<>()).add(new Link(entry.getUUID("entity"), melody.get()));
                     store.linkedBy.put(entry.getUUID("entity"), player);
-                }
-            }
-        }
-        CompoundTag notices = tag.getCompound("notices");
-        for (String key : notices.getAllKeys()) {
-            UUID player = parseUuid(key);
-            if (player == null) {
-                continue;
-            }
-            for (Tag t : notices.getList(key, Tag.TAG_STRING)) {
-                Component message = Component.Serializer.fromJson(t.getAsString(), registries);
-                if (message != null) {
-                    store.pendingNotices.computeIfAbsent(player, k -> new ArrayList<>()).add(message);
                 }
             }
         }

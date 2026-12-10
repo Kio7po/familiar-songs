@@ -1,7 +1,7 @@
 # Implementation notes
 
 How the [spec](SPEC.md) is implemented, and decisions taken along the way that the spec did not fix.
-Decisions taken by Claude without explicit instructions are marked as such.
+Decisions taken by Claude without explicit instructions are marked as such until the user approves them.
 
 ## Increment 1 — summon core
 
@@ -27,7 +27,7 @@ Decisions taken by Claude without explicit instructions are marked as such.
 
 ### Leash
 - The leash is broken with vanilla's `dropLeash(…, dropItem = true)`. The mod never hardcodes the lead item, so mods that change what a leash drops keep working.
-- **Same dimension**: the leash is broken right after the move, in the same tick, so the item drops **next to the player**. *(Decision taken by Claude; the spec only said "breaks and drops".)*
+- **Same dimension**: the leash is broken right after the move, in the same tick, so the item drops **next to the player**.
 - **Another dimension**: vanilla breaks the leash *without* dropping the item when an entity changes dimension. So the mod breaks it **before** the move, and the item drops **where the entity was**. Agreed with the user.
 
 ### Cross-dimension (disabled by default)
@@ -45,8 +45,11 @@ Decisions taken by Claude without explicit instructions are marked as such.
 
 ### Modules
 - `link.Note` / `link.Melody`: the five notes and note sequences.
-- `link.LinkStore`: data only (links per player in creation order, an entity → player index, pending notices). World data `familiarsongs_links`.
+- `link.Note` order is part of the saved data (melodies are saved as the characters of `Note#digit()`, derived from the enum order). New notes may only be appended.
+- `link.LinkStore`: data only (links per player in creation order, an entity → player index). World data `familiarsongs_links`.
 - `link.LinkService`: every rule. It keeps `LinkStore` and `TrackedEntityStore` in sync: linking starts tracking the entity, unlinking stops it.
+- `notice.Notices` / `notice.NoticeStore`: generic chat messages for a player, sent at once if online or queued until their next login. World data `familiarsongs_notices`. Not specific to links.
+- `command`: `FsCommands` builds `/familiarsongs debug`; `TrackingCommands` and `LinkCommands` add each module's subcommands.
 - `summon.SummonCheck`: a check that runs on the loaded entity right before it is moved. `LinkService` uses it for ownership, so `SummonService` still knows nothing about links.
 
 ### Rules
@@ -56,20 +59,23 @@ Decisions taken by Claude without explicit instructions are marked as such.
 - **Server never trusts earlier checks**: `link()` checks every rule again, even if `canLink()`/`checkMelody()` were called before.
 - **Owner change**:
   - At summon time: the summon fails (`NOT_OWNER`) and the link is removed (spec §13).
-  - *(Decision taken by Claude)*: if the new owner links an entity still linked by the old owner, the old owner's link is removed. The old owner is not notified.
+  - If the new owner links an entity still linked by the old owner, the old owner's link is removed. The old owner is not notified.
 - **Death**: the link is removed and the entity is no longer tracked.
   - Online owner: told at once.
   - Offline owner: told at next login (queued in world data).
-  - *(Decision taken by Claude)*: the notice goes to **chat**, not the action bar, so it is not missed (an action bar message lasts a few seconds, and at login the player may not be looking).
-- **Entity removed without dying** (discarded by a command or another mod, `DISCARDED`). *(Decision taken by Claude)*: the link is **kept**; the summon will give `NOT_FOUND`. Same as a stale location (spec §13): removing the link could lose data if a mod removes and re-adds the same entity.
-- **Parrot on a shoulder**: if an online player carries it, the summon gives `ON_SHOULDER` ("cannot be summoned right now"). On an offline player's shoulder it is not in the world, so the summon gives `NOT_FOUND`.
+  - The notice goes to **chat**, not the action bar, so it is not missed (an action bar message lasts a few seconds, and at login the player may not be looking).
+- **Entity removed without dying** (discarded by a command or another mod, `DISCARDED`): the link is **kept**; the summon will give `NOT_FOUND`. Same as a stale location (spec §13): removing the link could lose data if a mod removes and re-adds the same entity.
+- **Entity held outside the world** (`summon.EntityHolderCheck`): an entity that exists but is stored inside something else gives `UNAVAILABLE` ("cannot be summoned right now").
+  - Vanilla case: a parrot on an online player's shoulder (`ShoulderHolderCheck`).
+  - Other mods' mechanics (e.g. a pet stored in an item) can be supported by registering a check with `SummonService.addHolderCheck`.
+  - Offline players' data is not read: a parrot on an offline player's shoulder, or an entity ridden by a player who logged out, gives `NOT_FOUND`.
 
-### Config ranges *(decision taken by Claude)*
+### Config ranges
 - `maxLinks`: 1–64 (default 4).
 - `melodyLength`: 1–16 (default 6).
 
 ### Debug commands (op level 2)
-- Melodies are written as digits: 1 = D5, 2 = F5, 3 = A5, 4 = B5, 5 = D6.
+- Melodies are written with one character per note (`Note#digit()`): 1 = D5, 2 = F5, 3 = A5, 4 = B5, 5 = D6. The error message for an invalid melody lists them, generated from `Note`.
 - `/familiarsongs debug link <entity> <melody> [replace]`, `unlink <melody>`, `links`, `play <melody>`.
 - `play` summons only on an exact match; the delay/prefix logic belongs to the minigame (increment 3).
 

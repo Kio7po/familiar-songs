@@ -3,6 +3,10 @@ package io.github.kio7po.familiarsongs.link;
 /**
  * The five ocarina notes. Played one octave above the Zelda ocarina (D5–D6) because vanilla
  * limits sound pitch to 0.5–2.0 and the flute sound cannot go below F#4 (spec §13).
+ * <p>
+ * The order of the values is part of the saved data: melodies are saved in the text form of
+ * {@link #digit()}, which comes from {@link #ordinal()}. Reordering or inserting values would silently
+ * change the melody of every saved link. Only append new values at the end.
  */
 public enum Note {
     D5(0.794F),

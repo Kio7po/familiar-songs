@@ -13,8 +13,8 @@ public enum SummonResult {
     OTHER_DIMENSION("other_dimension"),
     /** No valid spot near the player (see {@link SpotFinder}). */
     NO_ROOM("no_room"),
-    /** The entity is a parrot sitting on a player's shoulder: it is not in the world right now. */
-    ON_SHOULDER("on_shoulder"),
+    /** The entity exists but is held outside the world (e.g. a parrot on a shoulder); see {@link EntityHolderCheck}. */
+    UNAVAILABLE("unavailable"),
     /** The summoning player no longer owns the entity. */
     NOT_OWNER("not_owner"),
     /** Generic failure (e.g. could not be dismounted). */

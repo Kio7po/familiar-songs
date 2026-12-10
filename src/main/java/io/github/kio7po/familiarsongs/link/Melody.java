@@ -6,7 +6,7 @@ import java.util.Optional;
 
 /**
  * A sequence of notes. Rhythm is not part of a melody (spec §2).
- * Written as digits 1–5, one per note (see {@link Note#digit()}), e.g. {@code "135135"}.
+ * Its text form has one character per note, as defined by {@link Note#digit()}.
  */
 public record Melody(List<Note> notes) {
 
@@ -23,7 +23,7 @@ public record Melody(List<Note> notes) {
         return prefix.length() <= length() && notes.subList(0, prefix.length()).equals(prefix.notes);
     }
 
-    /** Parses digits 1–5; empty if the text is empty or has any other character. */
+    /** Parses the text form; empty if the text is empty or has a character that is not a note (see {@link Note#fromDigit}). */
     public static Optional<Melody> parse(String text) {
         if (text.isEmpty()) {
             return Optional.empty();
@@ -39,7 +39,7 @@ public record Melody(List<Note> notes) {
         return Optional.of(new Melody(notes));
     }
 
-    /** Digits 1–5, as accepted by {@link #parse(String)}. */
+    /** Text form, one character per note, as accepted by {@link #parse(String)}. */
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder(length());
