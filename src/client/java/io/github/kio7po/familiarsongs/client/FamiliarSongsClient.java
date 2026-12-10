@@ -1,4 +1,4 @@
-package dev.familiarsongs.client;
+package io.github.kio7po.familiarsongs.client;
 
 import net.fabricmc.api.ClientModInitializer;
 

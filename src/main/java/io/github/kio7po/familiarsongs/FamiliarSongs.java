@@ -1,4 +1,4 @@
-package dev.familiarsongs;
+package io.github.kio7po.familiarsongs;
 
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.ResourceLocation;

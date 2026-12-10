@@ -8,8 +8,8 @@
   "license": "TBD",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.familiarsongs.FamiliarSongs"],
-    "client": ["dev.familiarsongs.client.FamiliarSongsClient"]
+    "main": ["io.github.kio7po.familiarsongs.FamiliarSongs"],
+    "client": ["io.github.kio7po.familiarsongs.client.FamiliarSongsClient"]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
