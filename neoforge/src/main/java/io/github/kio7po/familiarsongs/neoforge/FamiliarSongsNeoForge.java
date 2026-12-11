@@ -5,13 +5,16 @@ import io.github.kio7po.familiarsongs.ServerEvents;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
-import io.github.kio7po.familiarsongs.minigame.SummonMinigame;
+import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
+import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
 import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -25,6 +28,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -59,6 +63,14 @@ public final class FamiliarSongsNeoForge {
                 ServerEvents.onEntityUnload(e.getEntity());
             }
         });
+        // Fired on both client and server, before the entity's own action.
+        bus.addListener((PlayerInteractEvent.EntityInteract e) -> {
+            InteractionResult result = OcarinaEntityUse.onUseEntity(e.getEntity(), e.getHand(), e.getTarget());
+            if (result != InteractionResult.PASS) {
+                e.setCancellationResult(result);
+                e.setCanceled(true);
+            }
+        });
         bus.addListener((ServerTickEvent.Post e) -> ServerEvents.onServerTick(e.getServer()));
         bus.addListener((ServerStoppingEvent e) -> ServerEvents.onServerStopping());
         // Lowest priority and not cancelled: the entity really died (Fabric's AFTER_DEATH equivalent).
@@ -84,10 +96,12 @@ public final class FamiliarSongsNeoForge {
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar("1");
         registrar.playToServer(NotePlayedPayload.TYPE, NotePlayedPayload.CODEC,
-                (payload, context) -> SummonMinigame.onNote((ServerPlayer) context.player(), payload.note()));
+                (payload, context) -> Minigames.onNote((ServerPlayer) context.player(), payload.note()));
         registrar.playToServer(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC,
-                (payload, context) -> SummonMinigame.onStopPlaying((ServerPlayer) context.player()));
-        registrar.playToClient(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onOpen());
+                (payload, context) -> Minigames.onStopPlaying((ServerPlayer) context.player()));
+        registrar.playToClient(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onOpen(payload.title(), payload.attemptLength()));
+        registrar.playToClient(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC,
+                (payload, context) -> OcarinaClient.onStatus(payload.status(), payload.guide()));
         registrar.playToClient(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onClose());
     }
 }

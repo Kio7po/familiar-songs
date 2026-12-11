@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The ocarina while it is being played: a five-line staff, one line per note (D5 at the bottom, D6 at the top),
  * with the notes played so far. Each note is shown and heard at once, then sent to the server, which decides
- * what it means and closes this screen when the minigame ends.
+ * what it means, sends status messages and closes this screen when the minigame ends.
  */
 public class OcarinaScreen extends Screen {
     private static final int LINE_SPACING = 12;
@@ -27,8 +27,14 @@ public class OcarinaScreen extends Screen {
     private static final int STAFF_WIDTH = 40 + MAX_SHOWN * NOTE_SPACING;
     private static final int LINE_COLOR = 0xFFE0E0E0;
     private static final int NOTE_COLOR = 0xFF55AAFF;
+    private static final int GUIDE_COLOR = 0xFF707070;
+    private static final int STATUS_COLOR = 0xFFFFFF80;
 
     private final List<Note> played = new ArrayList<>();
+    /** See {@link io.github.kio7po.familiarsongs.network.OpenOcarinaPayload#attemptLength()}. */
+    private final int attemptLength;
+    private Component status = Component.empty();
+    private List<Note> guide = List.of();
     /** Notes whose key is held down, so that key repeat does not play them again. */
     private final Set<Note> held = EnumSet.noneOf(Note.class);
     private boolean closedByServer;
@@ -39,8 +45,15 @@ public class OcarinaScreen extends Screen {
      */
     private boolean waitingForRelease;
 
-    public OcarinaScreen() {
-        super(Component.translatable("familiarsongs.minigame.summon"));
+    public OcarinaScreen(Component title, int attemptLength) {
+        super(title);
+        this.attemptLength = attemptLength;
+    }
+
+    /** The server's latest message for the player, and the notes to show as a guide (empty for none). */
+    public void setStatus(Component status, List<Note> guide) {
+        this.status = status;
+        this.guide = List.copyOf(guide);
     }
 
     @Override
@@ -84,6 +97,10 @@ public class OcarinaScreen extends Screen {
     }
 
     private void play(Note note) {
+        // Cleared here rather than when the server answers, so a fast next note is never wiped out by a late reply.
+        if (attemptLength > 0 && played.size() >= attemptLength) {
+            played.clear();
+        }
         played.add(note);
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(MinigameSounds.NOTE.value(), note.pitch(), MinigameSounds.VOLUME));
         Services.NETWORK.sendToServer(new NotePlayedPayload(note));
@@ -137,12 +154,20 @@ public class OcarinaScreen extends Screen {
             Component key = FsKeyMappings.forNote(notes[i]).getTranslatedKeyMessage();
             graphics.drawString(font, key, left + 32 - font.width(key), y - 4, 0xFFFFFFFF);
         }
+        for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
+            drawNote(graphics, left, top, i, guide.get(i), GUIDE_COLOR);
+        }
         int first = Math.max(0, played.size() - MAX_SHOWN);
         for (int i = first; i < played.size(); i++) {
-            int x = left + 44 + (i - first) * NOTE_SPACING;
-            int y = lineY(top, played.get(i));
-            graphics.fill(x - 3, y - 3, x + 4, y + 4, NOTE_COLOR);
+            drawNote(graphics, left, top, i - first, played.get(i), NOTE_COLOR);
         }
+        graphics.drawCenteredString(font, status, width / 2, lineY(top, Note.values()[0]) + 20, STATUS_COLOR);
+    }
+
+    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, int color) {
+        int x = left + 44 + slot * NOTE_SPACING;
+        int y = lineY(top, note);
+        graphics.fill(x - 3, y - 3, x + 4, y + 4, color);
     }
 
     private static int lineY(int top, Note note) {

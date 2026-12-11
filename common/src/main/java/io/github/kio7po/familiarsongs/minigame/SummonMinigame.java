@@ -2,13 +2,11 @@ package io.github.kio7po.familiarsongs.minigame;
 
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
-import io.github.kio7po.familiarsongs.item.OcarinaItem;
 import io.github.kio7po.familiarsongs.link.Link;
 import io.github.kio7po.familiarsongs.link.LinkService;
 import io.github.kio7po.familiarsongs.link.LinkStore;
 import io.github.kio7po.familiarsongs.link.Melody;
 import io.github.kio7po.familiarsongs.link.Note;
-import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
 import java.util.ArrayList;
@@ -22,8 +20,6 @@ import net.minecraft.Util;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 
 /**
  * The summon minigame on the server (spec §7, §9). The server owns each player's session: the notes played,
@@ -38,11 +34,11 @@ public final class SummonMinigame {
 
     /** The player used the ocarina: starts a session and tells the client to open the screen. */
     public static void start(ServerPlayer player) {
-        if (SESSIONS.containsKey(player.getUUID())) {
+        if (Minigames.isPlaying(player)) {
             return;
         }
         SESSIONS.put(player.getUUID(), new Session(Util.getMillis()));
-        Services.NETWORK.sendToPlayer(player, OpenOcarinaPayload.INSTANCE);
+        Services.NETWORK.sendToPlayer(player, new OpenOcarinaPayload(Component.translatable("familiarsongs.minigame.summon"), 0));
     }
 
     public static boolean isPlaying(ServerPlayer player) {
@@ -55,15 +51,13 @@ public final class SummonMinigame {
         if (session == null) {
             return;
         }
-        if (!holdsOcarina(player)) {
+        if (!MinigameSupport.holdsOcarina(player)) {
             end(player);
             return;
         }
         session.notes.add(note);
         session.lastActivity = Util.getMillis();
-        // The player's own client already played it; everyone else hears it from here.
-        player.level().playSound(player, player.getX(), player.getY(), player.getZ(), MinigameSounds.NOTE,
-                SoundSource.PLAYERS, MinigameSounds.VOLUME, note.pitch());
+        MinigameSupport.playNoteForOthers(player, note);
 
         Melody played = new Melody(session.notes);
         session.outcome = MelodyMatcher.match(played, melodies(player), FsConfig.MELODY_LENGTH.get());
@@ -115,7 +109,7 @@ public final class SummonMinigame {
 
     private static void summon(ServerPlayer player, Melody melody) {
         end(player);
-        if (!holdsOcarina(player)) {
+        if (!MinigameSupport.holdsOcarina(player)) {
             return;
         }
         player.getCooldowns().addCooldown(FsItems.ocarina(), FsConfig.SUMMON_COOLDOWN_TICKS.get());
@@ -131,39 +125,26 @@ public final class SummonMinigame {
                 return;
             }
             online.displayClientMessage(result.message(name.orElse(Component.empty())), true);
-            playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
+            MinigameSupport.playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
         });
         if (!started) {
-            playJingle(player, MinigameSounds.ERROR);
+            MinigameSupport.playJingle(player, MinigameSounds.ERROR);
         }
     }
 
     private static void fail(ServerPlayer player) {
         end(player);
-        playJingle(player, MinigameSounds.ERROR);
-    }
-
-    private static void playJingle(ServerPlayer player, Jingle jingle) {
-        JinglePlayer.play(player.serverLevel(), player.position(), jingle);
+        MinigameSupport.playJingle(player, MinigameSounds.ERROR);
     }
 
     /** Ends the session and closes the client's screen. */
     private static void end(ServerPlayer player) {
         SESSIONS.remove(player.getUUID());
-        Services.NETWORK.sendToPlayer(player, CloseOcarinaPayload.INSTANCE);
+        MinigameSupport.closeScreen(player);
     }
 
     private static List<Melody> melodies(ServerPlayer player) {
         return LinkStore.get(player.server).links(player.getUUID()).stream().map(Link::melody).toList();
-    }
-
-    private static boolean holdsOcarina(ServerPlayer player) {
-        for (InteractionHand hand : InteractionHand.values()) {
-            if (player.getItemInHand(hand).getItem() instanceof OcarinaItem) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static final class Session {

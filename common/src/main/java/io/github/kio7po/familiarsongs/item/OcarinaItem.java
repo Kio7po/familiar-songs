@@ -10,9 +10,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * The ocarina (placeholder version, increment 3): right-click opens the summon minigame.
+ * The ocarina (placeholder texture): right-click opens the summon minigame.
  * Blocks and entities with their own right-click action keep priority, because vanilla runs them before
- * {@link #use}. Linking (sneak + right-click on an entity) comes in increment 4.
+ * {@link #use}. Sneak + right-click on an entity (linking) is handled by {@link OcarinaEntityUse}.
  */
 public class OcarinaItem extends Item {
     public OcarinaItem(Properties properties) {
