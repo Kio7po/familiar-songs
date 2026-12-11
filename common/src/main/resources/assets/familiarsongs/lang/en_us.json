@@ -29,5 +29,13 @@
   "familiarsongs.command.no_match": "No link uses the melody %s.",
   "familiarsongs.command.links.header": "%s has %s of %s links:",
   "familiarsongs.command.links.entry": " - %s: %s",
-  "familiarsongs.command.link.confirm_hint": "Run the command again ending with \"replace\" to confirm."
+  "familiarsongs.command.link.confirm_hint": "Run the command again ending with \"replace\" to confirm.",
+  "item.familiarsongs.ocarina": "Ocarina",
+  "familiarsongs.minigame.summon": "Play a melody",
+  "key.categories.familiarsongs": "Familiar Songs",
+  "key.familiarsongs.note.d5": "Ocarina: D (low)",
+  "key.familiarsongs.note.f5": "Ocarina: F",
+  "key.familiarsongs.note.a5": "Ocarina: A",
+  "key.familiarsongs.note.b5": "Ocarina: B",
+  "key.familiarsongs.note.d6": "Ocarina: D (high)"
 }

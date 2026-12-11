@@ -3,6 +3,8 @@ package io.github.kio7po.familiarsongs;
 import com.mojang.brigadier.CommandDispatcher;
 import io.github.kio7po.familiarsongs.command.FsCommands;
 import io.github.kio7po.familiarsongs.link.LinkService;
+import io.github.kio7po.familiarsongs.minigame.JinglePlayer;
+import io.github.kio7po.familiarsongs.minigame.SummonMinigame;
 import io.github.kio7po.familiarsongs.notice.Notices;
 import io.github.kio7po.familiarsongs.summon.SummonService;
 import io.github.kio7po.familiarsongs.tracking.EntityTracker;
@@ -34,10 +36,14 @@ public final class ServerEvents {
     public static void onServerTick(MinecraftServer server) {
         EntityTracker.onServerTick(server);
         SummonService.onServerTick(server);
+        SummonMinigame.onServerTick(server);
+        JinglePlayer.onServerTick(server);
     }
 
     public static void onServerStopping() {
         SummonService.onServerStopping();
+        SummonMinigame.onServerStopping();
+        JinglePlayer.onServerStopping();
     }
 
     /** A living entity died (after any cancellation by other mods, e.g. totems). */
@@ -47,6 +53,10 @@ public final class ServerEvents {
 
     public static void onPlayerJoin(ServerPlayer player) {
         Notices.onPlayerJoin(player);
+    }
+
+    public static void onPlayerLeave(ServerPlayer player) {
+        SummonMinigame.onPlayerLeave(player);
     }
 
     public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {

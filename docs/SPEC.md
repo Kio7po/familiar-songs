@@ -163,6 +163,13 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - Sneak + right-click on an entity that cannot be linked (not owned by the player / not ownable): message ("not your pet" / "cannot be linked").
 - The ocarina works in **main hand and off-hand**.
 - **Short cooldown** after a summon (1 s, configurable).
+- The **server runs the minigame** (notes played, delay, timeout, match) and validates everything; the client only shows the staff and sends each note. The client must stay responsive: it shows and plays the player's own note at once, without waiting for the server.
+- The player's own note is played by their client; the server plays it for the other nearby players.
+- **No server-side movement check** while playing: external sources may move the player, and a client that moves anyway gains nothing.
+- **Error and success sounds**: vanilla note-block sounds, error = two low descending bass notes, success = three ascending chime notes. Provisional: they are defined in one place so they are easy to change.
+- **Pause with no match**: the notes are kept and the player goes on playing; the error comes only when the sequence reaches the length limit (§7).
+- **Damage does not close** the minigame. It closes only for the reasons in §9.
+- The summon cooldown is vanilla's **item cooldown** (the grey overlay on the hotbar slot).
 
 ### Entities
 - Linkable = any entity implementing vanilla `OwnableEntity` whose owner UUID equals the player. Entities without an owner (trap skeleton horses, foxes, allays, ownerless camels…) are excluded. This also covers modded pets.
@@ -181,6 +188,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 ### Technical
 - Mappings: **Mojang official** mappings (if viable with Loom for 1.21.1).
 - Loaders: **multi-loader project** (`common`, `fabric`, `neoforge` modules), one jar per loader. Sinytra Connector is no longer the plan: under Connector the Fabric build crashed at start, because Forge Config API Port's Fabric API does not exist on NeoForge.
+- Loader-specific code (registration of payloads, key mappings, creative tab entries) lives in the loader modules; what common code needs from the loader at runtime goes through service interfaces found with `ServiceLoader` (the usual multi-loader pattern).
 - Config: NeoForge's config API (`ModConfigSpec`). On Fabric it is provided by **Forge Config API Port**; NeoForge has it built in. Server config synced to client.
 - Storage: vanilla `SavedData` (world data, indexed by player UUID).
 - Git: the user will provide a GitHub repository.

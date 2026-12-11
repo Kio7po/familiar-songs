@@ -29,5 +29,13 @@
   "familiarsongs.command.no_match": "Ningún vínculo usa la melodía %s.",
   "familiarsongs.command.links.header": "%s tiene %s de %s vínculos:",
   "familiarsongs.command.links.entry": " - %s: %s",
-  "familiarsongs.command.link.confirm_hint": "Ejecuta de nuevo el comando terminando con \"replace\" para confirmar."
+  "familiarsongs.command.link.confirm_hint": "Ejecuta de nuevo el comando terminando con \"replace\" para confirmar.",
+  "item.familiarsongs.ocarina": "Ocarina",
+  "familiarsongs.minigame.summon": "Toca una melodía",
+  "key.categories.familiarsongs": "Familiar Songs",
+  "key.familiarsongs.note.d5": "Ocarina: Re (grave)",
+  "key.familiarsongs.note.f5": "Ocarina: Fa",
+  "key.familiarsongs.note.a5": "Ocarina: La",
+  "key.familiarsongs.note.b5": "Ocarina: Si",
+  "key.familiarsongs.note.d6": "Ocarina: Re (agudo)"
 }

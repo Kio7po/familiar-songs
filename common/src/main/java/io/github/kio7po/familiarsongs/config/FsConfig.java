@@ -16,6 +16,10 @@ public final class FsConfig {
     public static final ModConfigSpec.BooleanValue ALLOW_CROSS_DIMENSION;
     public static final ModConfigSpec.IntValue CHUNK_LOAD_TIMEOUT_SECONDS;
 
+    public static final ModConfigSpec.IntValue NOTE_DELAY_MILLIS;
+    public static final ModConfigSpec.IntValue INACTIVITY_TIMEOUT_SECONDS;
+    public static final ModConfigSpec.IntValue SUMMON_COOLDOWN_TICKS;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("links");
@@ -41,6 +45,18 @@ public final class FsConfig {
                 .comment("Max real time (seconds) to wait for an unloaded entity's chunk to load before giving up.",
                         "Real time, not ticks, so it behaves the same with /tick sprint.")
                 .defineInRange("chunkLoadTimeoutSeconds", 10, 1, 60);
+        SUMMON_COOLDOWN_TICKS = b
+                .comment("Ocarina cooldown after a summon, in ticks (20 = 1 second).")
+                .defineInRange("cooldownTicks", 20, 0, 1200);
+        b.pop();
+        b.push("minigame");
+        NOTE_DELAY_MILLIS = b
+                .comment("Pause after a note (milliseconds) before a melody that is the start of a longer one is summoned.",
+                        "Playing the next note within this time goes on with the longer melody.")
+                .defineInRange("noteDelayMillis", 1000, 0, 5000);
+        INACTIVITY_TIMEOUT_SECONDS = b
+                .comment("The ocarina closes after this many seconds without playing a note.")
+                .defineInRange("inactivityTimeoutSeconds", 30, 5, 600);
         b.pop();
         SPEC = b.build();
     }
