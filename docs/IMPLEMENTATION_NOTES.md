@@ -106,7 +106,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Inactivity timeout: the screen just closes, no sound.
 - Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame while a note key is still held, the screen closes only once the keys are released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing).
 - Jingles: error = bass notes at pitch 0.707 then 0.5 (4 ticks apart); success = chime at 1.0, 1.26, 1.498 (a major triad, 3 ticks apart).
-- Sneak + right-click does nothing yet (book and linking come later).
+- Sneak + right-click with no target does nothing yet (the book comes in increment 5).
 - `NetworkHelper.sendToPlayer` drops a payload the client cannot receive (a client without the mod, or a game test's mock player). NeoForge refuses to send to such a connection; Fabric does not check. Dropping on both keeps them the same.
 
 ### Config
@@ -116,6 +116,38 @@ Decisions taken by Claude without explicit instructions are marked as such until
 
 ### Not covered by automated tests
 - Everything on the client: the screen, key mappings, local note sound and the payload round trip. Game tests run on a dedicated server, which does prove that no client class is loaded on the server.
+
+## Increment 4 — linking minigame
+
+### Modules
+- `item.OcarinaEntityUse`: sneak + right-click on an entity with the ocarina. Called by each loader's "player uses an entity" event (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`), on both client and server, once per hand. Returning `SUCCESS` stops the entity's own action (spec §4).
+- `minigame.LinkingMinigame`: the server sessions (one per player): first play, second play, retries, cancel and timeout.
+- `minigame.Minigames`: routes the client's payloads and the server events to the minigame the player is playing. A player plays at most one minigame at a time.
+- `minigame.MinigameSupport`: what both minigames do the same way (ocarina in hand, note for the other players, jingles, closing the screen).
+- `network`: `OpenOcarinaPayload` now carries the screen title and the attempt length; new `OcarinaStatusPayload` (server → client: a message under the staff and optional guide notes).
+
+### Flow
+1. Sneak + right-click on a creature: the server checks `LinkService.canLink`. If the entity cannot be linked (no owner, someone else's, already linked, limit reached), the message goes to the action bar and nothing opens. Otherwise a session starts and the screen opens with the title "Linking <name>".
+2. The player plays a melody of the configured length. The server then sends a status: "Play it again" with the prompt jingle, or, if the melody is already used by another link, a warning naming that entity, with the warning jingle (spec §13: warned right after the first play).
+3. Second play: if it matches, the server links with `LinkService.link`, which checks every rule again. A replacement is confirmed only if the player was warned. If it does not match: error jingle, a "doesn't match" status, and the player tries again (spec §6). Retries are unlimited until the inactivity timeout; choosing another melody means closing and starting again.
+4. The session ends like the summon one (Esc, leave, death, ocarina no longer in hand, inactivity). It is also cancelled, with an "out of reach" message, if the entity dies, unloads, changes dimension or gets more than 8 blocks from the player.
+
+### Details
+- The entity is held still each tick (path stopped, looking at the player). The vanilla `NoAI` flag is not used: it is saved with the entity, so a crash during the minigame could leave the pet frozen. External forces still move it (spec §6).
+- An item in the main hand keeps its vanilla priority over an ocarina in the off-hand, because the loaders ask the main hand first. Consequence (checked in vanilla's `Wolf.mobInteract`): with an empty main hand, sneak + right-click on an owned wolf makes it sit, so an off-hand ocarina never links a wolf. Accepted: linking from the off-hand is not important; to revisit if players find it annoying.
+- Only creatures (`Mob` or `OwnableEntity`) take the click: boats, minecarts, item frames and armor stands keep their own action.
+- On the client, the hook takes the click for any creature; the server decides whether the entity can be linked and answers with a message.
+- The staff clears itself when a new attempt starts (the first note after a full attempt), on the client, so a fast next note is never wiped out by a late server reply.
+- Jingles (provisional, `MinigameSounds`): prompt = chime at 1.0 then 1.26 (3 ticks apart); warning = two "bit" notes at 0.84 (4 ticks apart).
+- Messages after linking: "<name> is now linked", or "... <old name> has been unlinked" when replacing. The melody is not shown as text; the book will show it.
+
+### Config
+- `minigame.showFirstMelody`: false. If true, during the second play the first melody is shown greyed on the staff as a guide. Placed in `minigame` instead of a new `linking` section, next to the other minigame settings.
+- The cancel distance (8 blocks) is fixed, not configurable.
+
+### Not covered by automated tests
+- The client (screen, status messages, guide notes, the loader hooks on the client side) and `showFirstMelody` (its effect is only visible on the client).
+- The tests call `OcarinaEntityUse` directly, so the order in which each loader asks the hands is not tested.
 
 ## Multi-loader (v0.3.0)
 
