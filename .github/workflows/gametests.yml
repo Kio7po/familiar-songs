@@ -1,9 +1,13 @@
 name: Game tests
 
 # Runs the game tests of both loaders on PRs from develop into main.
+# The run on pushes to main also fills the Gradle cache: setup-gradle only
+# writes it from the default branch, and PR runs can read it from there.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    branches: [main]
+  push:
     branches: [main]
 
 permissions:
@@ -12,8 +16,9 @@ permissions:
 jobs:
   gametests:
     if: >-
-      github.event.pull_request.head.ref == 'develop' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event_name == 'push' || (
+        github.event.pull_request.head.ref == 'develop' &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
