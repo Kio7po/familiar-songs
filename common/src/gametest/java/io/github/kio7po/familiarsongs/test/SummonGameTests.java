@@ -368,13 +368,18 @@ public final class SummonGameTests {
 
         AtomicInteger phase = new AtomicInteger(0);
         AtomicReference<SummonResult> result = new AtomicReference<>();
+        AtomicReference<Vec3> sentPosition = new AtomicReference<>();
         helper.onEachTick(() -> {
             if (phase.get() == 0 && EntityTracker.findLoaded(level.getServer(), uuid) == null
                     && !level.areEntitiesLoaded(chunk.toLong())) {
                 // Unloaded: the stored location must still point at the far chunk.
                 helper.assertTrue(new ChunkPos(store.location(uuid).pos()).equals(chunk), "stored location chunk");
                 phase.set(1);
-                SummonService.summon(player, uuid, result::set);
+                SummonService.summon(player, uuid, r -> {
+                    // Read in the same tick as the move, before vanilla's tracking tick runs.
+                    sentPosition.set(TestSupport.trackedPosition(level, level.getEntity(uuid)));
+                    result.set(r);
+                });
                 helper.assertTrue(result.get() == null, "Summon from an unloaded chunk must be asynchronous");
             }
         });
@@ -385,6 +390,8 @@ public final class SummonGameTests {
             helper.assertTrue(summoned instanceof Wolf, "summoned entity should be the wolf");
             helper.assertValueEqual(summoned.getCustomName().getString(), "Unloaded Wolf", "custom name kept");
             assertNear(helper, summoned, player, 4.5);
+            helper.assertTrue(sentPosition.get().distanceTo(player.position()) <= 4.5,
+                    "A player who starts seeing the wolf must get its new position, not " + sentPosition.get());
             helper.assertValueEqual(countWithUuid(level, uuid), 1, "entities with the wolf's UUID");
             helper.assertTrue(level.getEntitiesOfClass(Wolf.class, new AABB(column).inflate(16)).isEmpty(),
                     "No wolf should remain at the old position");

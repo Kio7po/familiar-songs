@@ -4,20 +4,45 @@ import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.item.FsItems;
+import io.github.kio7po.familiarsongs.minigame.SummonMinigame;
+import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
+import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.fml.config.ModConfig;
 
-/** Fabric entry point: registers the config through Forge Config API Port and forwards Fabric events to {@link ServerEvents}. */
+/**
+ * Fabric entry point: registers the config (through Forge Config API Port), items and payloads,
+ * and forwards Fabric events to {@link ServerEvents}.
+ */
 public final class FamiliarSongsFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         NeoForgeConfigRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ModConfig.Type.SERVER, FsConfig.SPEC);
+
+        FsItems.register((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> entries.accept(FsItems.ocarina()));
+
+        PayloadTypeRegistry.playC2S().register(NotePlayedPayload.TYPE, NotePlayedPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(NotePlayedPayload.TYPE, (payload, context) -> SummonMinigame.onNote(context.player(), payload.note()));
+        ServerPlayNetworking.registerGlobalReceiver(StopPlayingPayload.TYPE, (payload, context) -> SummonMinigame.onStopPlaying(context.player()));
 
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> ServerEvents.onEntityLoad(entity));
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> ServerEvents.onEntityUnload(entity));
@@ -25,6 +50,7 @@ public final class FamiliarSongsFabric implements ModInitializer {
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ServerEvents.onServerStopping());
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> ServerEvents.onLivingDeath(entity));
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ServerEvents.onPlayerJoin(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ServerEvents.onPlayerLeave(handler.getPlayer()));
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, env) -> ServerEvents.registerCommands(dispatcher));
     }
 }

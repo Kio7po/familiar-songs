@@ -2,14 +2,24 @@ package io.github.kio7po.familiarsongs.neoforge;
 
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
+import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.item.FsItems;
+import io.github.kio7po.familiarsongs.minigame.SummonMinigame;
+import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
+import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -17,12 +27,26 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
-/** NeoForge entry point: registers the config natively and forwards NeoForge events to {@link ServerEvents}. */
+/**
+ * NeoForge entry point: registers the config (natively), items and payloads,
+ * and forwards NeoForge events to {@link ServerEvents}.
+ */
 @Mod(FamiliarSongs.MOD_ID)
 public final class FamiliarSongsNeoForge {
-    public FamiliarSongsNeoForge(ModContainer container) {
+    public FamiliarSongsNeoForge(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, FsConfig.SPEC);
+
+        modBus.addListener((RegisterEvent e) -> e.register(Registries.ITEM, helper -> FsItems.register(helper::register)));
+        modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+            if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+                e.accept(FsItems.ocarina());
+            }
+        });
+        modBus.addListener(FamiliarSongsNeoForge::registerPayloads);
 
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener((EntityJoinLevelEvent e) -> {
@@ -48,6 +72,22 @@ public final class FamiliarSongsNeoForge {
                 ServerEvents.onPlayerJoin(player);
             }
         });
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer player) {
+                ServerEvents.onPlayerLeave(player);
+            }
+        });
         bus.addListener((RegisterCommandsEvent e) -> ServerEvents.registerCommands(e.getDispatcher()));
+    }
+
+    /** Client handlers only run on the client, so their classes are never loaded on a dedicated server. */
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(NotePlayedPayload.TYPE, NotePlayedPayload.CODEC,
+                (payload, context) -> SummonMinigame.onNote((ServerPlayer) context.player(), payload.note()));
+        registrar.playToServer(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC,
+                (payload, context) -> SummonMinigame.onStopPlaying((ServerPlayer) context.player()));
+        registrar.playToClient(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onOpen());
+        registrar.playToClient(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onClose());
     }
 }

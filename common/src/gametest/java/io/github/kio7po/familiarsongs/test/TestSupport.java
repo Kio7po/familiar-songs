@@ -1,8 +1,12 @@
 package io.github.kio7po.familiarsongs.test;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import java.lang.reflect.Field;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -62,6 +66,23 @@ final class TestSupport {
             }
         }
         return count;
+    }
+
+    /**
+     * The position the server sends when a player starts seeing the entity ({@code ServerEntity#getPositionBase}).
+     * Read by reflection (development names): vanilla does not expose its entity tracker.
+     */
+    static Vec3 trackedPosition(ServerLevel level, Entity entity) {
+        try {
+            Field entityMap = ChunkMap.class.getDeclaredField("entityMap");
+            entityMap.setAccessible(true);
+            Object tracked = ((Int2ObjectMap<?>) entityMap.get(level.getChunkSource().chunkMap)).get(entity.getId());
+            Field serverEntity = tracked.getClass().getDeclaredField("serverEntity");
+            serverEntity.setAccessible(true);
+            return ((ServerEntity) serverEntity.get(tracked)).getPositionBase();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Cannot read the entity tracker", e);
+        }
     }
 
     /** Fails if the entity is more than {@code max} blocks from the player. */

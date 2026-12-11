@@ -14,6 +14,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `NOT_FOUND`: the chunk's entities loaded and the entity is not among them.
 - `TIMEOUT`: the chunk did not load in time (`chunkLoadTimeoutSeconds`, default 10 s).
 - The timeout is measured in **real time, not ticks**. With `/tick sprint` (and on the game test server) ticks run much faster than 50 ms, and a tick-based timeout expired before the chunk could load.
+- After a same-dimension move, the entity's tracking is restarted (`ServerChunkCache#removeEntity` + `addEntity`). Vanilla spawns an entity on a client at the last position it sent for it, which is only updated while the entity is in entity-ticking range. An entity moved from a chunk loaded by our ticket (or any non-entity-ticking chunk) appeared at its old position on the client and stayed there: heard but not seen until reload (found in manual testing, v0.4.0). Restarting the tracking sends it from scratch at its new position. The unloaded-chunk game test checks the position vanilla would send.
 
 ### Spot search
 - Candidate blocks within a sphere of `searchRadius`, closest first.
@@ -83,6 +84,39 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Not covered by automated tests
 - Delivery of queued notices at login. The queue itself is tested, but a mock player cannot log out and back in with the same UUID.
 
+## Increment 3 — summon minigame
+
+### Modules
+- `item.OcarinaItem` / `item.FsItems`: the placeholder ocarina (stack size 1, creative tab "Tools & Utilities", no recipe yet). `FsItems.register` receives the loader's registry as a callback, so the item is created in common code and registered at each loader's registration time.
+- `minigame.MelodyMatcher`: pure decision for the notes played so far: `WAIT`, `MATCH`, `MATCH_AFTER_DELAY` (a longer melody starts with it) or `FAIL` (length limit reached).
+- `minigame.SummonMinigame`: the server sessions (one per player): notes, delayed match, inactivity timeout, end on leave/death/Esc.
+- `minigame.MinigameSounds`: every sound of the minigame in one place (note instrument, error and success jingles), so they are easy to change. `JinglePlayer` plays a jingle's tones on later ticks.
+- `network`: four payloads. Client → server: `NotePlayedPayload`, `StopPlayingPayload` (Esc). Server → client: `OpenOcarinaPayload`, `CloseOcarinaPayload`.
+- `platform.Services` / `platform.NetworkHelper`: sending payloads, implemented by each loader (found with `ServiceLoader`).
+  `java.util.ServiceLoader` is the JDK's standard way to find implementations (`META-INF/services` files), and the MultiLoader-Template uses this same `Services` pattern. Chosen over having each loader entrypoint set a static field because the implementation is resolved on first use, so common code never sees it unset whatever the initialization order, and the field can be `final`. Cost: a missing or wrong services file only shows at runtime (it fails at once with an `IllegalStateException`).
+- `client`: `OcarinaScreen`, `FsKeyMappings`, `OcarinaClient` (handlers of the server's payloads). Only used from client entry points and client payload handlers.
+
+### Flow
+1. Right-click (not sneaking): the server starts a session and sends `OpenOcarinaPayload`; the client opens the screen. The screen opens when the server confirms, not on the client's own click, so the client never shows a minigame the server did not start.
+2. Each key press: the client draws the note and plays it at once (UI sound, not positional), then sends it. The server plays it for the other nearby players and runs `MelodyMatcher`.
+3. The server ends the session and sends `CloseOcarinaPayload` on: match (summon), `FAIL`, inactivity timeout, ocarina no longer in either hand. On Esc the client closes and sends `StopPlayingPayload`. Leaving or dying ends it without a message.
+
+### Details
+- Summon: cooldown (vanilla item cooldown) is applied when a summon starts, not on `FAIL` or timeout. The result goes to the action bar, with the success jingle, or the error jingle on any failure (no room, not found, …).
+- Inactivity timeout: the screen just closes, no sound.
+- Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame while a note key is still held, the screen closes only once the keys are released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing).
+- Jingles: error = bass notes at pitch 0.707 then 0.5 (4 ticks apart); success = chime at 1.0, 1.26, 1.498 (a major triad, 3 ticks apart).
+- Sneak + right-click does nothing yet (book and linking come later).
+- `NetworkHelper.sendToPlayer` drops a payload the client cannot receive (a client without the mod, or a game test's mock player). NeoForge refuses to send to such a connection; Fabric does not check. Dropping on both keeps them the same.
+
+### Config
+- `minigame.noteDelayMillis`: 1000, 0–5000 (milliseconds, finer than the spec's "1 s").
+- `minigame.inactivityTimeoutSeconds`: 30, 5–600.
+- `summon.cooldownTicks`: 20, 0–1200 (ticks, the unit of the vanilla item cooldown).
+
+### Not covered by automated tests
+- Everything on the client: the screen, key mappings, local note sound and the payload round trip. Game tests run on a dedicated server, which does prove that no client class is loaded on the server.
+
 ## Multi-loader (v0.3.0)
 
 ### Layout
@@ -126,3 +160,4 @@ It is a fixed list on purpose: its only users are the mod's own modules, and the
 - The game test world is reused between runs. Tests at fixed positions must not depend on what earlier runs left there.
 - Tests that need chunks to be generated get a large timeout (6000 ticks). The test server runs ticks much faster than 50 ms, so a few hundred ticks can be less than a second.
 - Mock players do not tick physics: client-reported state such as "on the ground" must be set by the test.
+- Tests that wait for real-time delays (note delay, inactivity timeout) get a very large tick budget, since a few thousand ticks can pass in under a second.

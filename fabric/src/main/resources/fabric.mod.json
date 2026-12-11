@@ -10,6 +10,9 @@
   "entrypoints": {
     "main": [
       "io.github.kio7po.familiarsongs.fabric.FamiliarSongsFabric"
+    ],
+    "client": [
+      "io.github.kio7po.familiarsongs.fabric.client.FamiliarSongsFabricClient"
     ]
   },
   "depends": {

@@ -1,0 +1,51 @@
+name: Version bump
+
+# A PR from develop into main must raise mod_version above main's,
+# to a version that has no tag yet.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version-bump:
+    if: >-
+      github.event.pull_request.head.ref == 'develop' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare mod_version with main
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          read_version() {
+            git show "$1:gradle.properties" | sed -n 's/^mod_version=//p' | tr -d '[:space:]'
+          }
+          head_version=$(read_version "$HEAD_SHA")
+          base_version=$(read_version "origin/$BASE_REF")
+          if [ -z "$head_version" ] || [ -z "$base_version" ]; then
+            echo "::error::mod_version not found in gradle.properties"
+            exit 1
+          fi
+          echo "$BASE_REF: $base_version, PR: $head_version"
+          if [ "$head_version" = "$base_version" ]; then
+            echo "::error::mod_version was not bumped (still $base_version)"
+            exit 1
+          fi
+          highest=$(printf '%s\n%s\n' "$base_version" "$head_version" | sort -V | tail -n 1)
+          if [ "$highest" != "$head_version" ]; then
+            echo "::error::mod_version $head_version is lower than $BASE_REF's $base_version"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$head_version" > /dev/null; then
+            echo "::error::Tag v$head_version already exists"
+            exit 1
+          fi
