@@ -173,8 +173,26 @@ public final class SummonService {
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
         stopMotion(arrived);
+        if (!crossDimension) {
+            restartTracking(targetLevel, arrived);
+        }
         TrackedEntityStore.get(player.server).updateIfTracked(uuid, TrackedEntity.of(arrived));
         return SummonResult.SUCCESS;
+    }
+
+    /**
+     * Makes players see the entity at its new position, after a same-dimension teleport.
+     * <p>
+     * When a player starts seeing an entity, vanilla spawns it on the client at the last position it sent
+     * for it, which is only updated while the entity is in entity-ticking range. An entity moved from a chunk
+     * that was not (e.g. one just loaded by our ticket) would appear at its old, far position, and the client
+     * never moves it from there: the entity is heard but not seen until the client reloads.
+     * Removing and adding it to the tracker sends it from scratch, at its current position and state.
+     * A cross-dimension teleport does not need this: it creates a new entity.
+     */
+    private static void restartTracking(ServerLevel level, Entity entity) {
+        level.getChunkSource().removeEntity(entity);
+        level.getChunkSource().addEntity(entity);
     }
 
     /** Whether any registered {@link EntityHolderCheck} says the entity is held outside the world. */
