@@ -93,6 +93,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `minigame.MinigameSounds`: every sound of the minigame in one place (note instrument, error and success jingles), so they are easy to change. `JinglePlayer` plays a jingle's tones on later ticks.
 - `network`: four payloads. Client → server: `NotePlayedPayload`, `StopPlayingPayload` (Esc). Server → client: `OpenOcarinaPayload`, `CloseOcarinaPayload`.
 - `platform.Services` / `platform.NetworkHelper`: sending payloads, implemented by each loader (found with `ServiceLoader`).
+  `java.util.ServiceLoader` is the JDK's standard way to find implementations (`META-INF/services` files), and the MultiLoader-Template uses this same `Services` pattern. Chosen over having each loader entrypoint set a static field because the implementation is resolved on first use, so common code never sees it unset whatever the initialization order, and the field can be `final`. Cost: a missing or wrong services file only shows at runtime (it fails at once with an `IllegalStateException`).
 - `client`: `OcarinaScreen`, `FsKeyMappings`, `OcarinaClient` (handlers of the server's payloads). Only used from client entry points and client payload handlers.
 
 ### Flow

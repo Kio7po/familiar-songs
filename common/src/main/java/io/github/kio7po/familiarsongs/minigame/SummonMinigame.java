@@ -131,17 +131,20 @@ public final class SummonMinigame {
                 return;
             }
             online.displayClientMessage(result.message(name.orElse(Component.empty())), true);
-            JinglePlayer.play(online.serverLevel(), online.position(),
-                    result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
+            playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
         });
         if (!started) {
-            JinglePlayer.play(player.serverLevel(), player.position(), MinigameSounds.ERROR);
+            playJingle(player, MinigameSounds.ERROR);
         }
     }
 
     private static void fail(ServerPlayer player) {
         end(player);
-        JinglePlayer.play(player.serverLevel(), player.position(), MinigameSounds.ERROR);
+        playJingle(player, MinigameSounds.ERROR);
+    }
+
+    private static void playJingle(ServerPlayer player, Jingle jingle) {
+        JinglePlayer.play(player.serverLevel(), player.position(), jingle);
     }
 
     /** Ends the session and closes the client's screen. */
