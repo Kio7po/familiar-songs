@@ -1,5 +1,6 @@
 package io.github.kio7po.familiarsongs.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import io.github.kio7po.familiarsongs.link.Note;
 import io.github.kio7po.familiarsongs.minigame.MinigameSounds;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
@@ -31,6 +32,12 @@ public class OcarinaScreen extends Screen {
     /** Notes whose key is held down, so that key repeat does not play them again. */
     private final Set<Note> held = EnumSet.noneOf(Note.class);
     private boolean closedByServer;
+    /**
+     * The server ended the minigame while a note key was still held. The screen stays open, ignoring notes,
+     * until the keys are released: closing a screen marks every physically held key as pressed in the game
+     * ({@code KeyMapping.setAll()}), so a held Space would make the player jump and a held W walk.
+     */
+    private boolean waitingForRelease;
 
     public OcarinaScreen() {
         super(Component.translatable("familiarsongs.minigame.summon"));
@@ -40,7 +47,7 @@ public class OcarinaScreen extends Screen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         for (Note note : Note.values()) {
             if (FsKeyMappings.forNote(note).matches(keyCode, scanCode)) {
-                if (held.add(note)) {
+                if (held.add(note) && !waitingForRelease) {
                     play(note);
                 }
                 return true;
@@ -54,6 +61,9 @@ public class OcarinaScreen extends Screen {
         for (Note note : Note.values()) {
             if (FsKeyMappings.forNote(note).matches(keyCode, scanCode)) {
                 held.remove(note);
+                if (waitingForRelease) {
+                    closeIfNoNoteKeyIsDown();
+                }
                 return true;
             }
         }
@@ -64,7 +74,9 @@ public class OcarinaScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         for (Note note : Note.values()) {
             if (FsKeyMappings.forNote(note).matchesMouse(button)) {
-                play(note);
+                if (!waitingForRelease) {
+                    play(note);
+                }
                 return true;
             }
         }
@@ -77,9 +89,31 @@ public class OcarinaScreen extends Screen {
         Services.NETWORK.sendToServer(new NotePlayedPayload(note));
     }
 
-    /** The server ended the minigame: close without telling it back. */
+    /** The server ended the minigame: close without telling it back, once no note key is held. */
     public void closeFromServer() {
         closedByServer = true;
+        waitingForRelease = true;
+        closeIfNoNoteKeyIsDown();
+    }
+
+    @Override
+    public void tick() {
+        // Also checked every tick, in case a key release never reaches the screen (e.g. the window lost focus).
+        if (waitingForRelease) {
+            closeIfNoNoteKeyIsDown();
+        }
+    }
+
+    private void closeIfNoNoteKeyIsDown() {
+        long window = minecraft.getWindow().getWindow();
+        for (Note note : Note.values()) {
+            // KeyMapping has no public getter for its current key in vanilla; its saved name is public.
+            InputConstants.Key key = InputConstants.getKey(FsKeyMappings.forNote(note).saveString());
+            if (key.getType() == InputConstants.Type.KEYSYM && key.getValue() != InputConstants.UNKNOWN.getValue()
+                    && InputConstants.isKeyDown(window, key.getValue())) {
+                return;
+            }
+        }
         onClose();
     }
 
