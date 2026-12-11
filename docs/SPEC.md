@@ -198,3 +198,5 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 ## 14. Implementation notes
 
 How the spec is implemented, and the decisions taken along the way: see [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md).
+
+How the project is developed and released (branches, versions, CI, tests): see [DEVELOPMENT.md](DEVELOPMENT.md).
