@@ -67,13 +67,13 @@ public final class LinkingMinigame {
         if (session == null) {
             return;
         }
-        if (!MinigameSupport.holdsOcarina(player)) {
+        if (!MinigameUtils.holdsOcarina(player)) {
             end(player);
             return;
         }
         session.notes.add(note);
         session.lastActivity = Util.getMillis();
-        MinigameSupport.playNoteForOthers(player, note);
+        MinigameUtils.playNoteForOthers(player, note);
         if (session.notes.size() < session.length) {
             return;
         }
@@ -86,7 +86,7 @@ public final class LinkingMinigame {
         } else {
             // Spec §6: the player can try again to match the first melody.
             sendStatus(player, session, Component.translatable("familiarsongs.minigame.link.mismatch"));
-            MinigameSupport.playJingle(player, MinigameSounds.ERROR);
+            MinigameUtils.playJingle(player, MinigameSounds.ERROR);
         }
     }
 
@@ -142,10 +142,10 @@ public final class LinkingMinigame {
         session.replaceWarned = owner.isPresent();
         if (owner.isPresent()) {
             sendStatus(player, session, Component.translatable("familiarsongs.minigame.link.in_use", owner.get()));
-            MinigameSupport.playJingle(player, MinigameSounds.WARNING);
+            MinigameUtils.playJingle(player, MinigameSounds.WARNING);
         } else {
             sendStatus(player, session, Component.translatable("familiarsongs.minigame.link.again"));
-            MinigameSupport.playJingle(player, MinigameSounds.PROMPT);
+            MinigameUtils.playJingle(player, MinigameSounds.PROMPT);
         }
     }
 
@@ -155,7 +155,7 @@ public final class LinkingMinigame {
         Entity entity = player.serverLevel().getEntity(session.entity);
         if (entity == null) {
             player.displayClientMessage(Component.translatable("familiarsongs.minigame.link.out_of_reach", session.name), true);
-            MinigameSupport.playJingle(player, MinigameSounds.ERROR);
+            MinigameUtils.playJingle(player, MinigameSounds.ERROR);
             return;
         }
         Optional<Component> oldOwner = currentOwner(player, session.first);
@@ -168,21 +168,25 @@ public final class LinkingMinigame {
             default -> failureMessage(player, result, session.name, session.first);
         };
         player.displayClientMessage(message, true);
-        MinigameSupport.playJingle(player, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
+        MinigameUtils.playJingle(player, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
     }
 
     private static void cancel(ServerPlayer player, Session session) {
         end(player);
         player.displayClientMessage(Component.translatable("familiarsongs.minigame.link.out_of_reach", session.name), true);
-        MinigameSupport.playJingle(player, MinigameSounds.ERROR);
+        MinigameUtils.playJingle(player, MinigameSounds.ERROR);
     }
 
     /** Ends the session and closes the client's screen. */
     private static void end(ServerPlayer player) {
         SESSIONS.remove(player.getUUID());
-        MinigameSupport.closeScreen(player);
+        MinigameUtils.closeScreen(player);
     }
 
+    /**
+     * Sends a message to the player's open ocarina screen, shown under the staff. Once the first melody has been
+     * played and {@code minigame.showFirstMelody} is on, the message also carries that melody as guide notes.
+     */
     private static void sendStatus(ServerPlayer player, Session session, Component status) {
         List<Note> guide = FsConfig.SHOW_FIRST_MELODY.get() && session.first != null ? session.first.notes() : List.of();
         Services.NETWORK.sendToPlayer(player, new OcarinaStatusPayload(status, guide));

@@ -123,7 +123,8 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `item.OcarinaEntityUse`: sneak + right-click on an entity with the ocarina. Called by each loader's "player uses an entity" event (Fabric `UseEntityCallback`, NeoForge `PlayerInteractEvent.EntityInteract`), on both client and server, once per hand. Returning `SUCCESS` stops the entity's own action (spec §4).
 - `minigame.LinkingMinigame`: the server sessions (one per player): first play, second play, retries, cancel and timeout.
 - `minigame.Minigames`: routes the client's payloads and the server events to the minigame the player is playing. A player plays at most one minigame at a time.
-- `minigame.MinigameSupport`: what both minigames do the same way (ocarina in hand, note for the other players, jingles, closing the screen).
+  Known limitation: adding a minigame means adding it to every method of `Minigames`. Kept this way because no more minigames are planned; if one is added, the better shape is a common `Minigame` interface with `Minigames` iterating over a list of them.
+- `minigame.MinigameUtils`: common methods used by both minigames (ocarina in hand, note for the other players, jingles, closing the screen).
 - `network`: `OpenOcarinaPayload` now carries the screen title and the attempt length; new `OcarinaStatusPayload` (server → client: a message under the staff and optional guide notes).
 
 ### Flow

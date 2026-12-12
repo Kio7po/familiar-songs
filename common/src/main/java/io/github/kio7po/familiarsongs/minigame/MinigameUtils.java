@@ -8,9 +8,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 
-/** What the summon and linking minigames do the same way. */
-final class MinigameSupport {
-    private MinigameSupport() {
+/** Holds common methods used by the summon and linking minigames. */
+final class MinigameUtils {
+    private MinigameUtils() {
     }
 
     static boolean holdsOcarina(ServerPlayer player) {

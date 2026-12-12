@@ -51,13 +51,13 @@ public final class SummonMinigame {
         if (session == null) {
             return;
         }
-        if (!MinigameSupport.holdsOcarina(player)) {
+        if (!MinigameUtils.holdsOcarina(player)) {
             end(player);
             return;
         }
         session.notes.add(note);
         session.lastActivity = Util.getMillis();
-        MinigameSupport.playNoteForOthers(player, note);
+        MinigameUtils.playNoteForOthers(player, note);
 
         Melody played = new Melody(session.notes);
         session.outcome = MelodyMatcher.match(played, melodies(player), FsConfig.MELODY_LENGTH.get());
@@ -109,7 +109,7 @@ public final class SummonMinigame {
 
     private static void summon(ServerPlayer player, Melody melody) {
         end(player);
-        if (!MinigameSupport.holdsOcarina(player)) {
+        if (!MinigameUtils.holdsOcarina(player)) {
             return;
         }
         player.getCooldowns().addCooldown(FsItems.ocarina(), FsConfig.SUMMON_COOLDOWN_TICKS.get());
@@ -125,22 +125,22 @@ public final class SummonMinigame {
                 return;
             }
             online.displayClientMessage(result.message(name.orElse(Component.empty())), true);
-            MinigameSupport.playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
+            MinigameUtils.playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
         });
         if (!started) {
-            MinigameSupport.playJingle(player, MinigameSounds.ERROR);
+            MinigameUtils.playJingle(player, MinigameSounds.ERROR);
         }
     }
 
     private static void fail(ServerPlayer player) {
         end(player);
-        MinigameSupport.playJingle(player, MinigameSounds.ERROR);
+        MinigameUtils.playJingle(player, MinigameSounds.ERROR);
     }
 
     /** Ends the session and closes the client's screen. */
     private static void end(ServerPlayer player) {
         SESSIONS.remove(player.getUUID());
-        MinigameSupport.closeScreen(player);
+        MinigameUtils.closeScreen(player);
     }
 
     private static List<Melody> melodies(ServerPlayer player) {
