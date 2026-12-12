@@ -23,6 +23,16 @@ public final class MinigameSounds {
             new Tone(SoundEvents.NOTE_BLOCK_CHIME, 1.26F, 3),
             new Tone(SoundEvents.NOTE_BLOCK_CHIME, 1.498F, 6));
 
+    /** Linking: the first melody was played; play it again. Two notes going up. */
+    public static final Jingle PROMPT = Jingle.of(
+            new Tone(SoundEvents.NOTE_BLOCK_CHIME, 1.0F, 0),
+            new Tone(SoundEvents.NOTE_BLOCK_CHIME, 1.26F, 3));
+
+    /** Linking: the melody is already used by another link; playing it again replaces that link. */
+    public static final Jingle WARNING = Jingle.of(
+            new Tone(SoundEvents.NOTE_BLOCK_BIT, 0.84F, 0),
+            new Tone(SoundEvents.NOTE_BLOCK_BIT, 0.84F, 4));
+
     private MinigameSounds() {
     }
 }

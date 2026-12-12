@@ -19,6 +19,7 @@ public final class FsConfig {
     public static final ModConfigSpec.IntValue NOTE_DELAY_MILLIS;
     public static final ModConfigSpec.IntValue INACTIVITY_TIMEOUT_SECONDS;
     public static final ModConfigSpec.IntValue SUMMON_COOLDOWN_TICKS;
+    public static final ModConfigSpec.BooleanValue SHOW_FIRST_MELODY;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -57,6 +58,9 @@ public final class FsConfig {
         INACTIVITY_TIMEOUT_SECONDS = b
                 .comment("The ocarina closes after this many seconds without playing a note.")
                 .defineInRange("inactivityTimeoutSeconds", 30, 5, 600);
+        SHOW_FIRST_MELODY = b
+                .comment("If true, while linking, the first melody stays on the staff as a guide when the player plays it again.")
+                .define("showFirstMelody", false);
         b.pop();
         SPEC = b.build();
     }

@@ -124,6 +124,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 | Require solid ground for summon spot | false |
 | Allow cross-dimension summon | false |
 | Summon search radius | 4 blocks |
+| Show the first melody as a guide while linking | false |
 
 ## 12. Development process
 
@@ -132,9 +133,10 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - Suggested increments (to be discussed):
   1. Command for unloaded summon (summon mechanic only, no items).
   2. Links and rules: storage, ownership, limits, death. Still with commands.
-  3. Minigame with a template item.
-  4. Music sheet book.
-  5. Recipes and final assets.
+  3. Summon minigame with a template item.
+  4. Linking minigame.
+  5. Music sheet book.
+  6. Recipes and final assets.
 - Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
 
 ---
@@ -170,6 +172,12 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Pause with no match**: the notes are kept and the player goes on playing; the error comes only when the sequence reaches the length limit (§7).
 - **Damage does not close** the minigame. It closes only for the reasons in §9.
 - The summon cooldown is vanilla's **item cooldown** (the grey overlay on the hotbar slot).
+- **Linking, ocarina in the off-hand**: vanilla behaviour. The main hand's interaction comes first, and the off-hand ocarina only gets the click if the main hand does nothing with the entity (an empty main hand already makes an owned wolf sit). Linking from the off-hand is not important; to revisit if players find it annoying.
+- **Linking, entity still**: its path is stopped and it looks at the player every tick (no saved `NoAI` flag). Cancelled if it gets more than **8 blocks** away (fixed).
+- **Linking, melody in use**: the warning comes after the first play, with a warning jingle; playing it the second time confirms the replacement, Esc cancels.
+- **Linking, mismatch**: detected when the second play reaches the melody length (like the summon). Error jingle; retries are unlimited until the inactivity timeout.
+- **Linking, guide**: the first melody is not shown during the second play by default; a server config option shows it.
+- **Linking, between plays**: the staff clears, a "play it again" message is shown and a short prompt jingle plays (provisional).
 
 ### Entities
 - Linkable = any entity implementing vanilla `OwnableEntity` whose owner UUID equals the player. Entities without an owner (trap skeleton horses, foxes, allays, ownerless camels…) are excluded. This also covers modded pets.
