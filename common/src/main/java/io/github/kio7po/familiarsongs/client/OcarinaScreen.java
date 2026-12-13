@@ -20,6 +20,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 
 /**
  * The ocarina while it is being played: a five-line staff, one line per note (D5 at the bottom, D6 at the top),
@@ -30,14 +31,19 @@ public class OcarinaScreen extends Screen {
     private static final int NOTE_SPACING = 14;
     private static final int MAX_SHOWN = 16;
     private static final int CLEF_X = 38;
-    private static final int CLEF_WIDTH = 16;
-    private static final int CLEF_HEIGHT = 64;
+    /** The clef sprite (12x29) drawn at twice its size. */
+    private static final int CLEF_WIDTH = 24;
+    private static final int CLEF_HEIGHT = 58;
     private static final int FIRST_NOTE_X = CLEF_X + CLEF_WIDTH + 8;
     private static final int STAFF_WIDTH = FIRST_NOTE_X - 4 + MAX_SHOWN * NOTE_SPACING;
-    private static final Staff STAFF = new Staff(12, 11, 0xFFE0E0E0);
+    private static final Staff STAFF = new Staff(12, 11, 10, 0xFFE0E0E0);
     /** Guide notes and the notes of a finished attempt are drawn half transparent. */
     private static final float GUIDE_ALPHA = 0.5F;
+    /** The grey of the button sprite's face; the button is tinted so that its face gets the note's colour. */
+    private static final float BUTTON_FACE_GREY = 111.0F / 255.0F;
     private static final ResourceLocation CLEF_SPRITE = FamiliarSongs.id("ocarina/clef");
+    private static final ResourceLocation BUTTON_SPRITE = FamiliarSongs.id("ocarina/note_button");
+    /** The symbol drawn over the button for each note. */
     private static final Map<Note, ResourceLocation> NOTE_SPRITES = new EnumMap<>(Note.class);
 
     static {
@@ -187,14 +193,17 @@ public class OcarinaScreen extends Screen {
     }
 
     private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, boolean asGuide) {
-        if (asGuide) {
-            RenderSystem.enableBlend();
-            graphics.setColor(1.0F, 1.0F, 1.0F, GUIDE_ALPHA);
-        }
-        STAFF.drawNote(graphics, left + FIRST_NOTE_X + slot * NOTE_SPACING, top, note, NOTE_SPRITES.get(note));
-        if (asGuide) {
-            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-        }
+        int x = left + FIRST_NOTE_X + slot * NOTE_SPACING;
+        float alpha = asGuide ? GUIDE_ALPHA : 1.0F;
+        int color = NoteColors.of(note);
+        RenderSystem.enableBlend();
+        // Factors above 1 brighten: the shader multiplies the texture by them and clamps the result.
+        graphics.setColor(FastColor.ARGB32.red(color) / 255.0F / BUTTON_FACE_GREY, FastColor.ARGB32.green(color) / 255.0F / BUTTON_FACE_GREY,
+                FastColor.ARGB32.blue(color) / 255.0F / BUTTON_FACE_GREY, alpha);
+        STAFF.drawNote(graphics, x, top, note, BUTTON_SPRITE);
+        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        STAFF.drawNote(graphics, x, top, note, NOTE_SPRITES.get(note));
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     @Override

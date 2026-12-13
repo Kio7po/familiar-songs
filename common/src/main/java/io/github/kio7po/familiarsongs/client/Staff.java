@@ -9,10 +9,11 @@ import net.minecraft.resources.ResourceLocation;
  * sprites centered on their line.
  *
  * @param lineSpacing pixels between two lines
- * @param noteSize    side of a note's square or sprite, in pixels
+ * @param noteWidth   width of a note's square or sprite, in pixels
+ * @param noteHeight  height of a note's square or sprite, in pixels
  * @param lineColor   ARGB colour of the lines
  */
-public record Staff(int lineSpacing, int noteSize, int lineColor) {
+public record Staff(int lineSpacing, int noteWidth, int noteHeight, int lineColor) {
     /** The y of the note's line, for a staff whose top line is at {@code top}. */
     public int lineY(int top, Note note) {
         return top + (Note.values().length - 1 - note.ordinal()) * lineSpacing;
@@ -33,15 +34,15 @@ public record Staff(int lineSpacing, int noteSize, int lineColor) {
 
     /** Draws a note centered on {@code x} and on its line. */
     public void drawNote(GuiGraphics graphics, int x, int top, Note note, int color) {
-        int left = x - noteSize / 2;
-        int y = lineY(top, note) - noteSize / 2;
-        graphics.fill(left, y, left + noteSize, y + noteSize, color);
+        int left = x - noteWidth / 2;
+        int y = lineY(top, note) - noteHeight / 2;
+        graphics.fill(left, y, left + noteWidth, y + noteHeight, color);
     }
 
     /** Draws a note's sprite centered on {@code x} and on its line. */
     public void drawNote(GuiGraphics graphics, int x, int top, Note note, ResourceLocation sprite) {
-        int left = x - noteSize / 2;
-        int y = lineY(top, note) - noteSize / 2;
-        graphics.blitSprite(sprite, left, y, noteSize, noteSize);
+        int left = x - noteWidth / 2;
+        int y = lineY(top, note) - noteHeight / 2;
+        graphics.blitSprite(sprite, left, y, noteWidth, noteHeight);
     }
 }
