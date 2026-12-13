@@ -125,6 +125,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 | Allow cross-dimension summon | false |
 | Summon search radius | 4 blocks |
 | Show the first melody as a guide while linking | false |
+| Show coordinates in the music sheet book | true |
 
 ## 12. Development process
 
@@ -177,7 +178,14 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Linking, melody in use**: the warning comes after the first play, with a warning jingle; playing it the second time confirms the replacement, Esc cancels.
 - **Linking, mismatch**: detected when the second play reaches the melody length (like the summon). Error jingle; retries are unlimited until the inactivity timeout.
 - **Linking, guide**: the first melody is not shown during the second play by default; a server config option shows it.
-- **Linking, between plays**: the staff clears, a "play it again" message is shown and a short prompt jingle plays (provisional).
+- **Linking, between plays**: the notes of the finished attempt turn the guide colour (a lighter, less saturated version of the note colour), the staff clears when the next note is played, a "play it again" message is shown and a short prompt jingle plays (provisional).
+
+### Music sheet book
+- **One page per link**, with the vanilla book look (texture, page arrows), centered on the screen.
+- Each page shows the entity's name (custom name, or type), a **faithful picture** of it (its stored look: variant, collar, baby...), **where it was last seen** (dimension; coordinates unless the server config turns them off) and its melody on a staff with the keys to press, as the reading player has them bound.
+- Removing a link: a **trash icon** (tooltip "Remove link"), then a confirmation screen.
+- No links: a single page saying how to link a pet.
+- Sneak + right-click with no target entity opens the book, also on a block (vanilla gives the item priority while sneaking).
 
 ### Entities
 - Linkable = any entity implementing vanilla `OwnableEntity` whose owner UUID equals the player. Entities without an owner (trap skeleton horses, foxes, allays, ownerless camels…) are excluded. This also covers modded pets.

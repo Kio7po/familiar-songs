@@ -21,13 +21,13 @@ import net.minecraft.network.chat.Component;
  * what it means, sends status messages and closes this screen when the minigame ends.
  */
 public class OcarinaScreen extends Screen {
-    private static final int LINE_SPACING = 12;
     private static final int NOTE_SPACING = 14;
     private static final int MAX_SHOWN = 16;
     private static final int STAFF_WIDTH = 40 + MAX_SHOWN * NOTE_SPACING;
-    private static final int LINE_COLOR = 0xFFE0E0E0;
+    private static final Staff STAFF = new Staff(12, 7, 0xFFE0E0E0);
     private static final int NOTE_COLOR = 0xFF55AAFF;
-    private static final int GUIDE_COLOR = 0xFF707070;
+    /** {@link #NOTE_COLOR} lighter and less saturated, like placeholder text. */
+    private static final int GUIDE_COLOR = 0xFFB0CCE8;
     private static final int STATUS_COLOR = 0xFFFFFF80;
 
     private final List<Note> played = new ArrayList<>();
@@ -98,7 +98,7 @@ public class OcarinaScreen extends Screen {
 
     private void play(Note note) {
         // Cleared here rather than when the server answers, so a fast next note is never wiped out by a late reply.
-        if (attemptLength > 0 && played.size() >= attemptLength) {
+        if (attemptFinished()) {
             played.clear();
         }
         played.add(note);
@@ -145,33 +145,30 @@ public class OcarinaScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = (width - STAFF_WIDTH) / 2;
-        int top = height / 2 - 2 * LINE_SPACING;
+        int top = height / 2 - 2 * STAFF.lineSpacing();
         graphics.drawCenteredString(font, title, width / 2, top - 24, 0xFFFFFFFF);
-        Note[] notes = Note.values();
-        for (int i = 0; i < notes.length; i++) {
-            int y = lineY(top, notes[i]);
-            graphics.fill(left + 36, y, left + STAFF_WIDTH, y + 1, LINE_COLOR);
-            Component key = FsKeyMappings.forNote(notes[i]).getTranslatedKeyMessage();
-            graphics.drawString(font, key, left + 32 - font.width(key), y - 4, 0xFFFFFFFF);
+        STAFF.drawLines(graphics, left + 36, left + STAFF_WIDTH, top);
+        for (Note note : Note.values()) {
+            Component key = FsKeyMappings.forNote(note).getTranslatedKeyMessage();
+            graphics.drawString(font, key, left + 32 - font.width(key), STAFF.lineY(top, note) - 4, 0xFFFFFFFF);
         }
         for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
             drawNote(graphics, left, top, i, guide.get(i), GUIDE_COLOR);
         }
         int first = Math.max(0, played.size() - MAX_SHOWN);
         for (int i = first; i < played.size(); i++) {
-            drawNote(graphics, left, top, i - first, played.get(i), NOTE_COLOR);
+            drawNote(graphics, left, top, i - first, played.get(i), attemptFinished() ? GUIDE_COLOR : NOTE_COLOR);
         }
-        graphics.drawCenteredString(font, status, width / 2, lineY(top, Note.values()[0]) + 20, STATUS_COLOR);
+        graphics.drawCenteredString(font, status, width / 2, STAFF.bottom(top) + 20, STATUS_COLOR);
+    }
+
+    /** The staff holds a full attempt: its notes turn the guide colour until the next note starts a new one. */
+    private boolean attemptFinished() {
+        return attemptLength > 0 && played.size() >= attemptLength;
     }
 
     private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, int color) {
-        int x = left + 44 + slot * NOTE_SPACING;
-        int y = lineY(top, note);
-        graphics.fill(x - 3, y - 3, x + 4, y + 4, color);
-    }
-
-    private static int lineY(int top, Note note) {
-        return top + (Note.values().length - 1 - note.ordinal()) * LINE_SPACING;
+        STAFF.drawNote(graphics, left + 44 + slot * NOTE_SPACING, top, note, color);
     }
 
     @Override

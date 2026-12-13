@@ -21,6 +21,8 @@ public final class FsConfig {
     public static final ModConfigSpec.IntValue SUMMON_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue SHOW_FIRST_MELODY;
 
+    public static final ModConfigSpec.BooleanValue SHOW_COORDINATES;
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         b.push("links");
@@ -61,6 +63,12 @@ public final class FsConfig {
         SHOW_FIRST_MELODY = b
                 .comment("If true, while linking, the first melody stays on the staff as a guide when the player plays it again.")
                 .define("showFirstMelody", false);
+        b.pop();
+        b.push("book");
+        SHOW_COORDINATES = b
+                .comment("If true, the music sheet book shows the coordinates where each linked entity was last seen.",
+                        "If false they are not sent to clients at all; the dimension is always shown.")
+                .define("showCoordinates", true);
         b.pop();
         SPEC = b.build();
     }

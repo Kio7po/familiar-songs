@@ -1,5 +1,6 @@
 package io.github.kio7po.familiarsongs.client;
 
+import io.github.kio7po.familiarsongs.book.BookEntry;
 import io.github.kio7po.familiarsongs.link.Note;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -18,6 +19,12 @@ public final class OcarinaClient {
         if (Minecraft.getInstance().screen instanceof OcarinaScreen screen) {
             screen.setStatus(status, guide);
         }
+    }
+
+    /** Opens the book, or refreshes it on the same page (e.g. after a link was removed). */
+    public static void onOpenBook(List<BookEntry> entries) {
+        int page = Minecraft.getInstance().screen instanceof MusicSheetBookScreen book ? book.page() : 0;
+        Minecraft.getInstance().setScreen(new MusicSheetBookScreen(entries, page));
     }
 
     public static void onClose() {

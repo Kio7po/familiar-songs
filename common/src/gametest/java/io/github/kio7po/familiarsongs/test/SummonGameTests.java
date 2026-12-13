@@ -19,6 +19,7 @@ import static io.github.kio7po.familiarsongs.test.TestSupport.spawn;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +48,7 @@ public final class SummonGameTests {
 
     /** Tracked entry for an entity that does not exist, at the given location. */
     private static TrackedEntity fakeEntry(net.minecraft.resources.ResourceKey<Level> dim, BlockPos pos) {
-        return new TrackedEntity(new KnownLocation(dim, pos), EntityType.getKey(EntityType.WOLF), null);
+        return new TrackedEntity(new KnownLocation(dim, pos), EntityType.getKey(EntityType.WOLF), null, new CompoundTag());
     }
 
     /** Total number of lead items lying in the area. */

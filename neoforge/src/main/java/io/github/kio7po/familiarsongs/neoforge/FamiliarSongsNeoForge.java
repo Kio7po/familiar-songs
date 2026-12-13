@@ -2,6 +2,7 @@ package io.github.kio7po.familiarsongs.neoforge;
 
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
+import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
@@ -10,7 +11,9 @@ import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
+import io.github.kio7po.familiarsongs.network.OpenBookPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.RemoveLinkPayload;
 import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerPlayer;
@@ -99,9 +102,12 @@ public final class FamiliarSongsNeoForge {
                 (payload, context) -> Minigames.onNote((ServerPlayer) context.player(), payload.note()));
         registrar.playToServer(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC,
                 (payload, context) -> Minigames.onStopPlaying((ServerPlayer) context.player()));
+        registrar.playToServer(RemoveLinkPayload.TYPE, RemoveLinkPayload.CODEC,
+                (payload, context) -> MusicSheetBook.onRemove((ServerPlayer) context.player(), payload.melody()));
         registrar.playToClient(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onOpen(payload.title(), payload.attemptLength()));
         registrar.playToClient(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC,
                 (payload, context) -> OcarinaClient.onStatus(payload.status(), payload.guide()));
+        registrar.playToClient(OpenBookPayload.TYPE, OpenBookPayload.CODEC, (payload, context) -> OcarinaClient.onOpenBook(payload.entries()));
         registrar.playToClient(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onClose());
     }
 }

@@ -3,6 +3,7 @@ package io.github.kio7po.familiarsongs.fabric;
 import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
+import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
@@ -10,7 +11,9 @@ import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
+import io.github.kio7po.familiarsongs.network.OpenBookPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.RemoveLinkPayload;
 import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -42,11 +45,14 @@ public final class FamiliarSongsFabric implements ModInitializer {
 
         PayloadTypeRegistry.playC2S().register(NotePlayedPayload.TYPE, NotePlayedPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(RemoveLinkPayload.TYPE, RemoveLinkPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OpenBookPayload.TYPE, OpenBookPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(NotePlayedPayload.TYPE, (payload, context) -> Minigames.onNote(context.player(), payload.note()));
         ServerPlayNetworking.registerGlobalReceiver(StopPlayingPayload.TYPE, (payload, context) -> Minigames.onStopPlaying(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(RemoveLinkPayload.TYPE, (payload, context) -> MusicSheetBook.onRemove(context.player(), payload.melody()));
 
         // Fired on both client and server.
         UseEntityCallback.EVENT.register((player, level, hand, entity, hitResult) -> OcarinaEntityUse.onUseEntity(player, hand, entity));
