@@ -36,7 +36,7 @@ public class OcarinaScreen extends Screen {
     private static final int CLEF_HEIGHT = 58;
     private static final int FIRST_NOTE_X = CLEF_X + CLEF_WIDTH + 8;
     private static final int STAFF_WIDTH = FIRST_NOTE_X - 4 + MAX_SHOWN * NOTE_SPACING;
-    private static final Staff STAFF = new Staff(12, 11, 10, 0xFFE0E0E0);
+    private static final Staff STAFF = new Staff(12, 11, 11, 0xFFE0E0E0);
     /** Guide notes and the notes of a finished attempt are drawn half transparent. */
     private static final float GUIDE_ALPHA = 0.5F;
     /** The grey of the button sprite's face; the button is tinted so that its face gets the note's colour. */
