@@ -52,12 +52,11 @@ public class MusicSheetBookScreen extends Screen {
     private static final int TOTAL_HEIGHT = DONE_BUTTON_Y + 20;
 
     private static final int PICTURE_HEIGHT = 32;
-    private static final int STAFF_LINE_SPACING = 5;
     private static final int MAX_NOTE_SPACING = 14;
     private static final int REMOVE_SIZE = 11;
     private static final int TEXT_COLOR = 0xFF000000;
     private static final int SECONDARY_COLOR = 0xFF555555;
-    private static final int STAFF_COLOR = 0xFF8B7355;
+    private static final Staff STAFF = new Staff(5, 5, 0xFF8B7355);
     private static final int NOTE_COLOR = 0xFF2B4C7E;
     private static final WidgetSprites REMOVE_SPRITES = new WidgetSprites(
             FamiliarSongs.id("book/remove"), FamiliarSongs.id("book/remove_highlighted"));
@@ -176,19 +175,13 @@ public class MusicSheetBookScreen extends Screen {
 
     /** Draws the melody on a five-line staff (D5 at the bottom). Returns the y below it. */
     private int drawStaff(GuiGraphics graphics, BookEntry entry, int x, int y) {
-        Note[] notes = Note.values();
-        for (int i = 0; i < notes.length; i++) {
-            int lineY = y + i * STAFF_LINE_SPACING;
-            graphics.fill(x, lineY, x + TEXT_WIDTH, lineY + 1, STAFF_COLOR);
-        }
+        STAFF.drawLines(graphics, x, x + TEXT_WIDTH, y);
         List<Note> melody = entry.melody().notes();
         int spacing = Math.min(MAX_NOTE_SPACING, (TEXT_WIDTH - 8) / Math.max(1, melody.size()));
         for (int i = 0; i < melody.size(); i++) {
-            int noteX = x + 6 + i * spacing;
-            int noteY = y + (notes.length - 1 - melody.get(i).ordinal()) * STAFF_LINE_SPACING;
-            graphics.fill(noteX - 2, noteY - 2, noteX + 3, noteY + 3, NOTE_COLOR);
+            STAFF.drawNote(graphics, x + 6 + i * spacing, y, melody.get(i), NOTE_COLOR);
         }
-        return y + (notes.length - 1) * STAFF_LINE_SPACING + 3;
+        return STAFF.bottom(y) + 3;
     }
 
     /** The keys to press, in order, as the player has them bound. */

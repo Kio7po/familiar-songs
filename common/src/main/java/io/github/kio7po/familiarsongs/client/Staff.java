@@ -1,0 +1,39 @@
+package io.github.kio7po.familiarsongs.client;
+
+import io.github.kio7po.familiarsongs.link.Note;
+import net.minecraft.client.gui.GuiGraphics;
+
+/**
+ * A five-line staff, one line per note (D5 at the bottom, D6 at the top), with notes drawn as filled squares
+ * centered on their line.
+ *
+ * @param lineSpacing pixels between two lines
+ * @param noteSize    side of a note's square, in pixels
+ * @param lineColor   ARGB colour of the lines
+ */
+public record Staff(int lineSpacing, int noteSize, int lineColor) {
+    /** The y of the note's line, for a staff whose top line is at {@code top}. */
+    public int lineY(int top, Note note) {
+        return top + (Note.values().length - 1 - note.ordinal()) * lineSpacing;
+    }
+
+    /** The y of the bottom line, for a staff whose top line is at {@code top}. */
+    public int bottom(int top) {
+        return top + (Note.values().length - 1) * lineSpacing;
+    }
+
+    /** Draws the five lines from {@code x1} to {@code x2}. */
+    public void drawLines(GuiGraphics graphics, int x1, int x2, int top) {
+        for (Note note : Note.values()) {
+            int y = lineY(top, note);
+            graphics.fill(x1, y, x2, y + 1, lineColor);
+        }
+    }
+
+    /** Draws a note centered on {@code x} and on its line. */
+    public void drawNote(GuiGraphics graphics, int x, int top, Note note, int color) {
+        int left = x - noteSize / 2;
+        int y = lineY(top, note) - noteSize / 2;
+        graphics.fill(left, y, left + noteSize, y + noteSize, color);
+    }
+}
