@@ -188,8 +188,8 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Recipes in `data/familiarsongs/recipe/`, vanilla 1.21.1 format, category `misc`: `unfired_ocarina` (shaped crafting) and `ocarina` (smelting). There is only a smelting recipe, so the smoker, blast furnace and campfire do not accept the unfired ocarina.
 - Recipe book unlocks: advancements in `data/familiarsongs/advancement/recipes/misc/`, same format as vanilla's.
 - Ocarina screen sprites in `textures/gui/sprites/ocarina/`: `note_button` (11×11, grey), one symbol per note `note_<note>` (11×11) and `clef` (12×29, drawn at twice its size). The button is tinted with the note's colour (`client.NoteColors`) so that its face gets that colour; the symbol is drawn on top without tint. Guide notes and finished attempts are drawn at half opacity, since a sprite cannot be lightened like a plain colour.
-- Mod icon: `assets/familiarsongs/icon.png` (256×256), used by both loaders. The ocarina item was rendered by the game's item renderer (30° to the left, 30° from above, orthographic, transparent background) with throwaway client code. A Python script then added a soft shadow, a dark teal gradient background lit from the top left, a diagonal pattern of pixel-art notes (including the user's clef), and an outline around the ocarina and a border, both in the notes' colour, with rounded corners. Both are in `tools/icon/`.
-- Hand-made textures: ocarina, unfired ocarina, note button and symbols, clef. Still placeholders made with Claude: the book's trash icons.
+- Mod icon: `assets/familiarsongs/icon.png`, the ocarina texture with 2 transparent pixels of padding on each side (20×20), scaled to 160×160 without smoothing, used by both loaders. A rendered alternative (the ocarina in 3D over a music-note background, made with Claude) is kept as `tools/icon/icon-rendered.png`, with the tools that made it.
+- Hand-made textures: ocarina, unfired ocarina, note button and symbols, clef, the book's trash icons.
 
 ## Multi-loader (v0.3.0)
 

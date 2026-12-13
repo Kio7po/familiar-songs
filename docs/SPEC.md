@@ -200,7 +200,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 ### Content
 - Unfired ocarina is cooked in the **furnace only**.
 - **Unfired ocarina**: stack size 1, next to the ocarina in the creative tab. Furnace: 200 ticks, 0.3 experience (vanilla brick's values). Both recipes unlock in the recipe book like vanilla's (crafting when the player has a clay ball, furnace when they have an unfired ocarina). The crafting shape also works mirrored.
-- Textures: placeholder textures may be made with Claude; final ones are hand made by the user. The mod icon was made with Claude from the ocarina texture: the item rendered by the game in 3D, over a background with a music-note pattern.
+- Textures: placeholder textures may be made with Claude; final ones are hand made by the user. The mod icon is the ocarina texture with transparent padding.
 - Messages in the **action bar**. Languages: **English and Spanish**.
 
 ### Technical
