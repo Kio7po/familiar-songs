@@ -53,7 +53,7 @@ public class MusicSheetBookScreen extends Screen {
 
     private static final int PICTURE_HEIGHT = 32;
     private static final int MAX_NOTE_SPACING = 14;
-    private static final int REMOVE_SIZE = 11;
+    private static final int REMOVE_SIZE = 12;
     private static final int TEXT_COLOR = 0xFF000000;
     private static final int SECONDARY_COLOR = 0xFF555555;
     private static final Staff STAFF = new Staff(5, 5, 5, 0xFF8B7355);
@@ -88,7 +88,7 @@ public class MusicSheetBookScreen extends Screen {
                 .bounds(width / 2 - 100, top + DONE_BUTTON_Y, 200, 20).build());
         forwardButton = addRenderableWidget(new PageButton(left + 116, top + PAGE_BUTTONS_Y, true, b -> turnPage(1), true));
         backButton = addRenderableWidget(new PageButton(left + 43, top + PAGE_BUTTONS_Y, false, b -> turnPage(-1), true));
-        removeButton = addRenderableWidget(new ImageButton(left + TEXT_X + TEXT_WIDTH - REMOVE_SIZE, top + TEXT_Y - 1,
+        removeButton = addRenderableWidget(new ImageButton(left + TEXT_X + TEXT_WIDTH - REMOVE_SIZE, top + TEXT_Y - 2,
                 REMOVE_SIZE, REMOVE_SIZE, REMOVE_SPRITES, b -> confirmRemove()));
         removeButton.setTooltip(Tooltip.create(Component.translatable("familiarsongs.book.remove")));
         updateButtons();
