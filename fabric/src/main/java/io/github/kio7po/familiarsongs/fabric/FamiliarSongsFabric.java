@@ -9,6 +9,7 @@ import io.github.kio7po.familiarsongs.item.FsItems;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
 import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenBookPayload;
@@ -52,6 +53,7 @@ public final class FamiliarSongsFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OcarinaEffectPayload.TYPE, OcarinaEffectPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenBookPayload.TYPE, OpenBookPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(NotePlayedPayload.TYPE, (payload, context) -> Minigames.onNote(context.player(), payload.note()));
         ServerPlayNetworking.registerGlobalReceiver(StopPlayingPayload.TYPE, (payload, context) -> Minigames.onStopPlaying(context.player()));

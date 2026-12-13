@@ -6,6 +6,7 @@ import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.link.Note;
 import io.github.kio7po.familiarsongs.minigame.MinigameSounds;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
 import java.util.ArrayList;
@@ -15,17 +16,22 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
+import net.minecraft.util.Mth;
 
 /**
  * The ocarina while it is being played: a five-line staff, one line per note (D5 at the bottom, D6 at the top),
  * with the notes played so far. Each note is shown and heard at once, then sent to the server, which decides
  * what it means, sends status messages and closes this screen when the minigame ends.
+ * <p>
+ * Animations: each played note pops and leaves a ripple; a melody played correctly to the end makes its notes flash
+ * white and shrink away; an error shakes the staff. The screen stays open until the last animation ends.
  */
 public class OcarinaScreen extends Screen {
     private static final int NOTE_SPACING = 14;
@@ -52,8 +58,22 @@ public class OcarinaScreen extends Screen {
         }
     }
     private static final int STATUS_COLOR = 0xFFFFFF80;
+    private static final long POP_MILLIS = 200;
+    /** How much bigger a note is right when it is played. */
+    private static final float POP_SCALE = 0.3F;
+    private static final long RIPPLE_MILLIS = 350;
+    private static final float RIPPLE_ALPHA = 0.5F;
+    private static final long SUCCESS_MILLIS = 500;
+    /** Part of the success animation spent growing and white, before shrinking away. */
+    private static final float SUCCESS_GROW_PART = 0.3F;
+    private static final float SUCCESS_SCALE = 0.25F;
+    private static final long SHAKE_MILLIS = 350;
+    private static final float SHAKE_PIXELS = 4.0F;
+    private static final int SHAKE_SWINGS = 3;
 
     private final List<Note> played = new ArrayList<>();
+    /** When each note of {@link #played} was played ({@link Util#getMillis()}), for its pop and ripple. */
+    private final List<Long> playedAt = new ArrayList<>();
     /** See {@link io.github.kio7po.familiarsongs.network.OpenOcarinaPayload#attemptLength()}. */
     private final int attemptLength;
     private Component status = Component.empty();
@@ -67,6 +87,9 @@ public class OcarinaScreen extends Screen {
      * ({@code KeyMapping.setAll()}), so a held Space would make the player jump and a held W walk.
      */
     private boolean waitingForRelease;
+    /** The last effect the server sent, and when it started; null for none. */
+    private OcarinaEffectPayload.Effect effect;
+    private long effectStart;
 
     public OcarinaScreen(Component title, int attemptLength) {
         super(title);
@@ -123,10 +146,18 @@ public class OcarinaScreen extends Screen {
         // Cleared here rather than when the server answers, so a fast next note is never wiped out by a late reply.
         if (attemptFinished()) {
             played.clear();
+            playedAt.clear();
         }
         played.add(note);
+        playedAt.add(Util.getMillis());
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(MinigameSounds.NOTE.value(), note.pitch(), MinigameSounds.VOLUME));
         Services.NETWORK.sendToServer(new NotePlayedPayload(note));
+    }
+
+    /** Starts the animation for the effect, replacing any running one. */
+    public void playEffect(OcarinaEffectPayload.Effect effect) {
+        this.effect = effect;
+        this.effectStart = Util.getMillis();
     }
 
     /** The server ended the minigame: close without telling it back, once no note key is held. */
@@ -145,6 +176,9 @@ public class OcarinaScreen extends Screen {
     }
 
     private void closeIfNoNoteKeyIsDown() {
+        if (effect != null && Util.getMillis() - effectStart < effectMillis(effect)) {
+            return;
+        }
         long window = minecraft.getWindow().getWindow();
         for (Note note : Note.values()) {
             // KeyMapping has no public getter for its current key in vanilla; its saved name is public.
@@ -167,7 +201,8 @@ public class OcarinaScreen extends Screen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        int left = (width - STAFF_WIDTH) / 2;
+        long now = Util.getMillis();
+        int left = (width - STAFF_WIDTH) / 2 + Math.round(shakeOffset(now));
         int top = height / 2 - 2 * STAFF.lineSpacing();
         graphics.drawCenteredString(font, title, width / 2, top - 24, 0xFFFFFFFF);
         STAFF.drawLines(graphics, left + 36, left + STAFF_WIDTH, top);
@@ -177,12 +212,27 @@ public class OcarinaScreen extends Screen {
             Component key = FsKeyMappings.forNote(note).getTranslatedKeyMessage();
             graphics.drawString(font, key, left + 32 - font.width(key), STAFF.lineY(top, note) - 4, 0xFFFFFFFF);
         }
-        for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
-            drawNote(graphics, left, top, i, guide.get(i), true);
+        float success = progress(now, OcarinaEffectPayload.Effect.SUCCESS);
+        if (success < 0) {
+            for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
+                drawNote(graphics, left, top, i, guide.get(i), GUIDE_ALPHA, 1.0F, false);
+            }
         }
         int first = Math.max(0, played.size() - MAX_SHOWN);
         for (int i = first; i < played.size(); i++) {
-            drawNote(graphics, left, top, i - first, played.get(i), attemptFinished());
+            int slot = i - first;
+            Note note = played.get(i);
+            if (success >= 0) {
+                drawSuccessNote(graphics, left, top, slot, note, success);
+                continue;
+            }
+            long age = now - playedAt.get(i);
+            if (age < RIPPLE_MILLIS) {
+                float t = age / (float) RIPPLE_MILLIS;
+                drawButton(graphics, left, top, slot, note, RIPPLE_ALPHA * (1 - t), 1 + t, false);
+            }
+            float pop = age < POP_MILLIS ? POP_SCALE * Mth.square(1 - age / (float) POP_MILLIS) : 0;
+            drawNote(graphics, left, top, slot, note, attemptFinished() ? GUIDE_ALPHA : 1.0F, 1 + pop, false);
         }
         graphics.drawCenteredString(font, status, width / 2, STAFF.bottom(top) + 20, STATUS_COLOR);
     }
@@ -192,18 +242,80 @@ public class OcarinaScreen extends Screen {
         return attemptLength > 0 && played.size() >= attemptLength;
     }
 
-    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, boolean asGuide) {
-        int x = left + FIRST_NOTE_X + slot * NOTE_SPACING;
-        float alpha = asGuide ? GUIDE_ALPHA : 1.0F;
-        int color = NoteColors.of(note);
-        RenderSystem.enableBlend();
-        // Factors above 1 brighten: the shader multiplies the texture by them and clamps the result.
-        graphics.setColor(FastColor.ARGB32.red(color) / 255.0F / BUTTON_FACE_GREY, FastColor.ARGB32.green(color) / 255.0F / BUTTON_FACE_GREY,
-                FastColor.ARGB32.blue(color) / 255.0F / BUTTON_FACE_GREY, alpha);
-        STAFF.drawNote(graphics, x, top, note, BUTTON_SPRITE);
-        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
-        STAFF.drawNote(graphics, x, top, note, NOTE_SPRITES.get(note));
+    /** The success animation: the note grows and flashes white, then shrinks away. {@code t} goes from 0 to 1. */
+    private static void drawSuccessNote(GuiGraphics graphics, int left, int top, int slot, Note note, float t) {
+        float scale = t < SUCCESS_GROW_PART
+                ? 1 + SUCCESS_SCALE * t / SUCCESS_GROW_PART
+                : (1 + SUCCESS_SCALE) * (1 - Mth.square((t - SUCCESS_GROW_PART) / (1 - SUCCESS_GROW_PART)));
+        drawNote(graphics, left, top, slot, note, 1.0F, scale, true);
+    }
+
+    /** Draws a note: its button in the note's colour (or white) with its symbol on top. */
+    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, boolean white) {
+        drawButton(graphics, left, top, slot, note, alpha, scale, white);
+        if (scale <= 0) {
+            return;
+        }
+        withScale(graphics, left, top, slot, note, scale, () -> {
+            graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+            STAFF.drawNote(graphics, noteX(left, slot), top, note, NOTE_SPRITES.get(note));
+        });
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Draws only a note's button, tinted with the note's colour, or white. Also used alone for the ripple. */
+    private static void drawButton(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, boolean white) {
+        if (scale <= 0) {
+            return;
+        }
+        int color = white ? 0xFFFFFFFF : NoteColors.of(note);
+        RenderSystem.enableBlend();
+        withScale(graphics, left, top, slot, note, scale, () -> {
+            // Factors above 1 brighten: the shader multiplies the texture by them and clamps the result.
+            graphics.setColor(FastColor.ARGB32.red(color) / 255.0F / BUTTON_FACE_GREY, FastColor.ARGB32.green(color) / 255.0F / BUTTON_FACE_GREY,
+                    FastColor.ARGB32.blue(color) / 255.0F / BUTTON_FACE_GREY, alpha);
+            STAFF.drawNote(graphics, noteX(left, slot), top, note, BUTTON_SPRITE);
+        });
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+    }
+
+    /** Runs the drawing scaled around the note's centre. */
+    private static void withScale(GuiGraphics graphics, int left, int top, int slot, Note note, float scale, Runnable draw) {
+        float x = noteX(left, slot);
+        float y = STAFF.lineY(top, note);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.pose().translate(-x, -y, 0);
+        draw.run();
+        graphics.pose().popPose();
+    }
+
+    private static int noteX(int left, int slot) {
+        return left + FIRST_NOTE_X + slot * NOTE_SPACING;
+    }
+
+    /** How far the running effect is, from 0 to 1, if it is the given one and has not ended; otherwise -1. */
+    private float progress(long now, OcarinaEffectPayload.Effect wanted) {
+        if (effect != wanted) {
+            return -1;
+        }
+        long age = now - effectStart;
+        long length = effectMillis(effect);
+        return age < length ? age / (float) length : (wanted == OcarinaEffectPayload.Effect.SUCCESS ? 1 : -1);
+    }
+
+    /** The staff's sideways offset while an error shakes it: a few swings that fade out. */
+    private float shakeOffset(long now) {
+        float t = progress(now, OcarinaEffectPayload.Effect.ERROR);
+        return t < 0 ? 0 : SHAKE_PIXELS * (1 - t) * Mth.sin(t * SHAKE_SWINGS * Mth.TWO_PI);
+    }
+
+    private static long effectMillis(OcarinaEffectPayload.Effect effect) {
+        return switch (effect) {
+            case SUCCESS -> SUCCESS_MILLIS;
+            case ERROR -> SHAKE_MILLIS;
+        };
     }
 
     @Override

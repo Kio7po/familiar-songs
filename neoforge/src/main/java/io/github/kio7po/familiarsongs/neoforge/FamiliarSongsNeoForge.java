@@ -9,6 +9,7 @@ import io.github.kio7po.familiarsongs.item.FsItems;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
 import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenBookPayload;
@@ -109,6 +110,7 @@ public final class FamiliarSongsNeoForge {
         registrar.playToClient(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC,
                 (payload, context) -> OcarinaClient.onStatus(payload.status(), payload.guide()));
         registrar.playToClient(OpenBookPayload.TYPE, OpenBookPayload.CODEC, (payload, context) -> OcarinaClient.onOpenBook(payload.entries()));
+        registrar.playToClient(OcarinaEffectPayload.TYPE, OcarinaEffectPayload.CODEC, (payload, context) -> OcarinaClient.onEffect(payload.effect()));
         registrar.playToClient(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onClose());
     }
 }

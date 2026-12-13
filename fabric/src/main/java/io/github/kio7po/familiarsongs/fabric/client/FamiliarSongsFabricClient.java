@@ -3,6 +3,7 @@ package io.github.kio7po.familiarsongs.fabric.client;
 import io.github.kio7po.familiarsongs.client.FsKeyMappings;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenBookPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
@@ -18,6 +19,7 @@ public final class FamiliarSongsFabricClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(OpenOcarinaPayload.TYPE, (payload, context) -> OcarinaClient.onOpen(payload.title(), payload.attemptLength()));
         ClientPlayNetworking.registerGlobalReceiver(OcarinaStatusPayload.TYPE, (payload, context) -> OcarinaClient.onStatus(payload.status(), payload.guide()));
         ClientPlayNetworking.registerGlobalReceiver(OpenBookPayload.TYPE, (payload, context) -> OcarinaClient.onOpenBook(payload.entries()));
+        ClientPlayNetworking.registerGlobalReceiver(OcarinaEffectPayload.TYPE, (payload, context) -> OcarinaClient.onEffect(payload.effect()));
         ClientPlayNetworking.registerGlobalReceiver(CloseOcarinaPayload.TYPE, (payload, context) -> OcarinaClient.onClose());
     }
 }

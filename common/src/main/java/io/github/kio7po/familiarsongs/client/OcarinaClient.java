@@ -2,6 +2,7 @@ package io.github.kio7po.familiarsongs.client;
 
 import io.github.kio7po.familiarsongs.book.BookEntry;
 import io.github.kio7po.familiarsongs.link.Note;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -25,6 +26,12 @@ public final class OcarinaClient {
     public static void onOpenBook(List<BookEntry> entries) {
         int page = Minecraft.getInstance().screen instanceof MusicSheetBookScreen book ? book.page() : 0;
         Minecraft.getInstance().setScreen(new MusicSheetBookScreen(entries, page));
+    }
+
+    public static void onEffect(OcarinaEffectPayload.Effect effect) {
+        if (Minecraft.getInstance().screen instanceof OcarinaScreen screen) {
+            screen.playEffect(effect);
+        }
     }
 
     public static void onClose() {

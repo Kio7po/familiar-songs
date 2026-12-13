@@ -7,6 +7,7 @@ import io.github.kio7po.familiarsongs.link.LinkService;
 import io.github.kio7po.familiarsongs.link.LinkStore;
 import io.github.kio7po.familiarsongs.link.Melody;
 import io.github.kio7po.familiarsongs.link.Note;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
 import java.util.ArrayList;
@@ -39,6 +40,9 @@ public final class SummonMinigame {
         }
         SESSIONS.put(player.getUUID(), new Session(Util.getMillis()));
         Services.NETWORK.sendToPlayer(player, new OpenOcarinaPayload(Component.translatable("familiarsongs.minigame.summon"), 0));
+        // After the screen payload: the client must have the screen open before it learns it is using the item,
+        // or it would release the item at once (vanilla releases it when the use key is up and no screen is open).
+        MinigameUtils.startPlaying(player);
     }
 
     public static boolean isPlaying(ServerPlayer player) {
@@ -71,7 +75,9 @@ public final class SummonMinigame {
 
     /** The player closed the screen. */
     public static void onStopPlaying(ServerPlayer player) {
-        SESSIONS.remove(player.getUUID());
+        if (SESSIONS.remove(player.getUUID()) != null) {
+            MinigameUtils.stopPlaying(player);
+        }
     }
 
     /** Called at the end of each server tick: delayed matches, inactivity timeout, dead or missing players. */
@@ -108,10 +114,11 @@ public final class SummonMinigame {
     }
 
     private static void summon(ServerPlayer player, Melody melody) {
-        end(player);
         if (!MinigameUtils.holdsOcarina(player)) {
+            end(player);
             return;
         }
+        SESSIONS.remove(player.getUUID());
         player.getCooldowns().addCooldown(FsItems.ocarina(), FsConfig.SUMMON_COOLDOWN_TICKS.get());
         MinecraftServer server = player.server;
         // The link can be removed during the summon (owner change), so the name is read now.
@@ -127,12 +134,16 @@ public final class SummonMinigame {
             online.displayClientMessage(result.message(name.orElse(Component.empty())), true);
             MinigameUtils.playJingle(online, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
         });
+        // The melody was right: the screen celebrates it even if the summon fails later (no spot, owner changed...).
+        MinigameUtils.sendEffect(player, started ? OcarinaEffectPayload.Effect.SUCCESS : OcarinaEffectPayload.Effect.ERROR);
+        MinigameUtils.closeScreen(player);
         if (!started) {
             MinigameUtils.playJingle(player, MinigameSounds.ERROR);
         }
     }
 
     private static void fail(ServerPlayer player) {
+        MinigameUtils.sendEffect(player, OcarinaEffectPayload.Effect.ERROR);
         end(player);
         MinigameUtils.playJingle(player, MinigameSounds.ERROR);
     }
