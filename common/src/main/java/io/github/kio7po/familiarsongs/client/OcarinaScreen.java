@@ -27,7 +27,8 @@ public class OcarinaScreen extends Screen {
     private static final int STAFF_WIDTH = 40 + MAX_SHOWN * NOTE_SPACING;
     private static final int LINE_COLOR = 0xFFE0E0E0;
     private static final int NOTE_COLOR = 0xFF55AAFF;
-    private static final int GUIDE_COLOR = 0xFF707070;
+    /** {@link #NOTE_COLOR} lighter and less saturated, like placeholder text. */
+    private static final int GUIDE_COLOR = 0xFFB0CCE8;
     private static final int STATUS_COLOR = 0xFFFFFF80;
 
     private final List<Note> played = new ArrayList<>();
