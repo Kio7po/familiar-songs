@@ -1,19 +1,25 @@
 package io.github.kio7po.familiarsongs.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
+import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.link.Note;
 import io.github.kio7po.familiarsongs.minigame.MinigameSounds;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.StopPlayingPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * The ocarina while it is being played: a five-line staff, one line per note (D5 at the bottom, D6 at the top),
@@ -23,11 +29,22 @@ import net.minecraft.network.chat.Component;
 public class OcarinaScreen extends Screen {
     private static final int NOTE_SPACING = 14;
     private static final int MAX_SHOWN = 16;
-    private static final int STAFF_WIDTH = 40 + MAX_SHOWN * NOTE_SPACING;
-    private static final Staff STAFF = new Staff(12, 7, 0xFFE0E0E0);
-    private static final int NOTE_COLOR = 0xFF55AAFF;
-    /** {@link #NOTE_COLOR} lighter and less saturated, like placeholder text. */
-    private static final int GUIDE_COLOR = 0xFFB0CCE8;
+    private static final int CLEF_X = 38;
+    private static final int CLEF_WIDTH = 16;
+    private static final int CLEF_HEIGHT = 64;
+    private static final int FIRST_NOTE_X = CLEF_X + CLEF_WIDTH + 8;
+    private static final int STAFF_WIDTH = FIRST_NOTE_X - 4 + MAX_SHOWN * NOTE_SPACING;
+    private static final Staff STAFF = new Staff(12, 11, 0xFFE0E0E0);
+    /** Guide notes and the notes of a finished attempt are drawn half transparent. */
+    private static final float GUIDE_ALPHA = 0.5F;
+    private static final ResourceLocation CLEF_SPRITE = FamiliarSongs.id("ocarina/clef");
+    private static final Map<Note, ResourceLocation> NOTE_SPRITES = new EnumMap<>(Note.class);
+
+    static {
+        for (Note note : Note.values()) {
+            NOTE_SPRITES.put(note, FamiliarSongs.id("ocarina/note_" + note.name().toLowerCase(Locale.ROOT)));
+        }
+    }
     private static final int STATUS_COLOR = 0xFFFFFF80;
 
     private final List<Note> played = new ArrayList<>();
@@ -148,27 +165,36 @@ public class OcarinaScreen extends Screen {
         int top = height / 2 - 2 * STAFF.lineSpacing();
         graphics.drawCenteredString(font, title, width / 2, top - 24, 0xFFFFFFFF);
         STAFF.drawLines(graphics, left + 36, left + STAFF_WIDTH, top);
+        int staffMiddle = (top + STAFF.bottom(top)) / 2;
+        graphics.blitSprite(CLEF_SPRITE, left + CLEF_X, staffMiddle - CLEF_HEIGHT / 2, CLEF_WIDTH, CLEF_HEIGHT);
         for (Note note : Note.values()) {
             Component key = FsKeyMappings.forNote(note).getTranslatedKeyMessage();
             graphics.drawString(font, key, left + 32 - font.width(key), STAFF.lineY(top, note) - 4, 0xFFFFFFFF);
         }
         for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
-            drawNote(graphics, left, top, i, guide.get(i), GUIDE_COLOR);
+            drawNote(graphics, left, top, i, guide.get(i), true);
         }
         int first = Math.max(0, played.size() - MAX_SHOWN);
         for (int i = first; i < played.size(); i++) {
-            drawNote(graphics, left, top, i - first, played.get(i), attemptFinished() ? GUIDE_COLOR : NOTE_COLOR);
+            drawNote(graphics, left, top, i - first, played.get(i), attemptFinished());
         }
         graphics.drawCenteredString(font, status, width / 2, STAFF.bottom(top) + 20, STATUS_COLOR);
     }
 
-    /** The staff holds a full attempt: its notes turn the guide colour until the next note starts a new one. */
+    /** The staff holds a full attempt: its notes are drawn like guide notes until the next note starts a new one. */
     private boolean attemptFinished() {
         return attemptLength > 0 && played.size() >= attemptLength;
     }
 
-    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, int color) {
-        STAFF.drawNote(graphics, left + 44 + slot * NOTE_SPACING, top, note, color);
+    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, boolean asGuide) {
+        if (asGuide) {
+            RenderSystem.enableBlend();
+            graphics.setColor(1.0F, 1.0F, 1.0F, GUIDE_ALPHA);
+        }
+        STAFF.drawNote(graphics, left + FIRST_NOTE_X + slot * NOTE_SPACING, top, note, NOTE_SPRITES.get(note));
+        if (asGuide) {
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        }
     }
 
     @Override
