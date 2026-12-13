@@ -51,6 +51,7 @@ public final class FamiliarSongsNeoForge {
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 e.accept(FsItems.ocarina());
+                e.accept(FsItems.unfiredOcarina());
             }
         });
         modBus.addListener(FamiliarSongsNeoForge::registerPayloads);
