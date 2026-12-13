@@ -138,6 +138,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - An item in the main hand keeps its vanilla priority over an ocarina in the off-hand, because the loaders ask the main hand first. Consequence (checked in vanilla's `Wolf.mobInteract`): with an empty main hand, sneak + right-click on an owned wolf makes it sit, so an off-hand ocarina never links a wolf. Accepted: linking from the off-hand is not important; to revisit if players find it annoying.
 - Only creatures (`Mob` or `OwnableEntity`) take the click: boats, minecarts, item frames and armor stands keep their own action.
 - On the client, the hook takes the click for any creature; the server decides whether the entity can be linked and answers with a message.
+- When an attempt is complete, its notes turn the guide colour until the next note starts a new attempt, so the end of each attempt is visible.
 - The staff clears itself when a new attempt starts (the first note after a full attempt), on the client, so a fast next note is never wiped out by a late server reply.
 - Jingles (provisional, `MinigameSounds`): prompt = chime at 1.0 then 1.26 (3 ticks apart); warning = two "bit" notes at 0.84 (4 ticks apart).
 - Messages after linking: "<name> is now linked", or "... <old name> has been unlinked" when replacing. The melody is not shown as text; the book will show it.
@@ -166,8 +167,9 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Details
 - Picture: the client creates an entity of the stored type and loads the stored appearance into it, then draws it like the player in the inventory (it follows the mouse). If the type is unknown, not a living entity, or fails to load, the page has no picture. Links tracked before v0.6.0 have no appearance until the entity is next seen loaded: their picture is the type's default look.
 - Appearance: the entity's saved data without a list of vanilla keys that do not change its look or change all the time (position, health, AI state, inventory, owner, custom name...). Unknown (modded) keys are kept, since they may be what gives the entity its look. Removing the volatile keys also keeps the tracking data from being marked as changed on every refresh. Rule: leave out every vanilla key known not to affect the look.
-- Keys: shown as one line below the staff ("Space · S · D…"), as the reading player has them bound. Not under each note as first proposed: on the 114-pixel page, key names like "Space" are wider than the gap between notes. (Decision taken by Claude)
-- Staff: the gap between notes shrinks for long melodies so they fit (up to 14 pixels). Future idea (user): adjust the gap to the melody's length so every melody takes about the same width.
+- Keys: shown as one line below the staff ("Space · S · D…"), as the reading player has them bound. Not under each note as first proposed: on the 114-pixel page, key names like "Space" are wider than the gap between notes.
+- Layout: the book and its "Done" button are centered vertically. Vanilla draws the book at the top of the screen.
+- Staff: the gap between notes shrinks for long melodies so they fit (up to 14 pixels). The page has no real room for much longer melodies. Future ideas (user): adjust the gap to the melody's length so every melody takes about the same width, or a layout with two pages side by side.
 - Dimension names: our own translations for the three vanilla dimensions (1.21.1 has none); other dimensions show their id.
 - Removing a link does not require the ocarina in hand: the server only checks that the link is the player's.
 - A link whose entity has no tracking data is not shown (it should not happen: linking always tracks the entity).
