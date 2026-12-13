@@ -106,7 +106,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Inactivity timeout: the screen just closes, no sound.
 - Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame while a note key is still held, the screen closes only once the keys are released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing).
 - Jingles: error = bass notes at pitch 0.707 then 0.5 (4 ticks apart); success = chime at 1.0, 1.26, 1.498 (a major triad, 3 ticks apart).
-- Sneak + right-click with no target does nothing yet (the book comes in increment 5).
+- Sneak + right-click with no target did nothing yet (the book came in increment 5).
 - `NetworkHelper.sendToPlayer` drops a payload the client cannot receive (a client without the mod, or a game test's mock player). NeoForge refuses to send to such a connection; Fabric does not check. Dropping on both keeps them the same.
 
 ### Config
@@ -149,6 +149,35 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Not covered by automated tests
 - The client (screen, status messages, guide notes, the loader hooks on the client side) and `showFirstMelody` (its effect is only visible on the client).
 - The tests call `OcarinaEntityUse` directly, so the order in which each loader asks the hands is not tested.
+
+## Increment 5 — music sheet book
+
+### Modules
+- `book.MusicSheetBook`: the server side. Builds the pages from the player's links and the tracking data (so it works with the entities unloaded), sends them (`OpenBookPayload`), and removes a link when the player confirms it (`RemoveLinkPayload`), then sends the book again.
+- `book.BookEntry`: one page as the client shows it: melody, name, type, dimension, coordinates (optional) and appearance.
+- `tracking.Appearance`: what an entity looks like, stored with its tracking data (`TrackedEntity.appearance`), refreshed whenever the tracking data is (every 5 s while loaded, on unload, after a summon).
+- `client.MusicSheetBookScreen`: the book on the client.
+
+### Flow
+1. Sneak + right-click with the ocarina, with no creature targeted: the server sends the player's links; the client opens the book. While sneaking, vanilla skips the block's own action, so sneak-clicking a chest opens the book too (vanilla behaviour, kept on purpose).
+2. Each page: the entity's name (custom name, or type), its type below if it has a custom name, a picture of it, where it was last seen (dimension, and coordinates if `book.showCoordinates`), the melody on a staff and the keys to press in order.
+3. The trash icon asks for confirmation (vanilla confirmation screen). On "Yes" the server removes the link (only the player's own: links are looked up by the player's UUID), shows "<name> has been unlinked." in the action bar and sends the book again, which opens on the same page.
+
+### Details
+- Picture: the client creates an entity of the stored type and loads the stored appearance into it, then draws it like the player in the inventory (it follows the mouse). If the type is unknown, not a living entity, or fails to load, the page has no picture. Links tracked before v0.6.0 have no appearance until the entity is next seen loaded: their picture is the type's default look.
+- Appearance: the entity's saved data without a list of vanilla keys that do not change its look or change all the time (position, health, AI state, inventory, owner, custom name...). Unknown (modded) keys are kept, since they may be what gives the entity its look. Removing the volatile keys also keeps the tracking data from being marked as changed on every refresh. Rule: leave out every vanilla key known not to affect the look.
+- Keys: shown as one line below the staff ("Space · S · D…"), as the reading player has them bound. Not under each note as first proposed: on the 114-pixel page, key names like "Space" are wider than the gap between notes. (Decision taken by Claude)
+- Staff: the gap between notes shrinks for long melodies so they fit (up to 14 pixels). Future idea (user): adjust the gap to the melody's length so every melody takes about the same width.
+- Dimension names: our own translations for the three vanilla dimensions (1.21.1 has none); other dimensions show their id.
+- Removing a link does not require the ocarina in hand: the server only checks that the link is the player's.
+- A link whose entity has no tracking data is not shown (it should not happen: linking always tracks the entity).
+- Trash icon: placeholder sprites (`textures/gui/sprites/book/remove*.png`), to be replaced by the final ones.
+
+### Config
+- `book.showCoordinates`: true. If false the coordinates are not sent to clients at all.
+
+### Not covered by automated tests
+- The book screen itself (layout, picture, page buttons, confirmation). The tests check the pages the server builds, the coordinates option, removal, and that the stored appearance recreates the look on a new entity (collar colour, sitting, variant, baby).
 
 ## Multi-loader (v0.3.0)
 
