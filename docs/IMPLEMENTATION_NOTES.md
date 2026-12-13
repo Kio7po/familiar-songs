@@ -144,7 +144,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Messages after linking: "<name> is now linked", or "... <old name> has been unlinked" when replacing. The melody is not shown as text; the book will show it.
 
 ### Config
-- `minigame.showFirstMelody`: false. If true, during the second play the first melody is shown greyed on the staff as a guide. Placed in `minigame` instead of a new `linking` section, next to the other minigame settings.
+- `minigame.showFirstMelody`: false. If true, during the second play the first melody is shown on the staff as a guide, in the guide colour (a lighter, less saturated version of the note colour). Placed in `minigame` instead of a new `linking` section, next to the other minigame settings.
 - The cancel distance (8 blocks) is fixed, not configurable.
 
 ### Not covered by automated tests

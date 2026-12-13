@@ -178,7 +178,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Linking, melody in use**: the warning comes after the first play, with a warning jingle; playing it the second time confirms the replacement, Esc cancels.
 - **Linking, mismatch**: detected when the second play reaches the melody length (like the summon). Error jingle; retries are unlimited until the inactivity timeout.
 - **Linking, guide**: the first melody is not shown during the second play by default; a server config option shows it.
-- **Linking, between plays**: the notes of the finished attempt turn grey, the staff clears when the next note is played, a "play it again" message is shown and a short prompt jingle plays (provisional).
+- **Linking, between plays**: the notes of the finished attempt turn the guide colour (a lighter, less saturated version of the note colour), the staff clears when the next note is played, a "play it again" message is shown and a short prompt jingle plays (provisional).
 
 ### Music sheet book
 - **One page per link**, with the vanilla book look (texture, page arrows), centered on the screen.
