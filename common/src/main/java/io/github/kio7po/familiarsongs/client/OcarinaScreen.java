@@ -31,7 +31,7 @@ import net.minecraft.util.Mth;
  * what it means, sends status messages and closes this screen when the minigame ends.
  * <p>
  * Animations: each played note pops and leaves a ripple; a melody played correctly to the end makes its notes flash
- * white and shrink away; an error shakes the staff. The screen stays open until the last animation ends.
+ * white and beat inwards (a quick shrink, then back to their size); an error shakes the staff. The screen stays open until the last animation ends.
  */
 public class OcarinaScreen extends Screen {
     private static final int NOTE_SPACING = 14;
@@ -64,8 +64,9 @@ public class OcarinaScreen extends Screen {
     private static final long RIPPLE_MILLIS = 350;
     private static final float RIPPLE_ALPHA = 0.5F;
     private static final long SUCCESS_MILLIS = 500;
-    /** Part of the success animation spent growing and white, before shrinking away. */
-    private static final float SUCCESS_GROW_PART = 0.3F;
+    /** Part of the success animation spent shrinking, before growing back to the note's size. */
+    private static final float SUCCESS_SHRINK_PART = 0.3F;
+    /** How much smaller a note is at the bottom of the success beat. */
     private static final float SUCCESS_SCALE = 0.25F;
     private static final long SHAKE_MILLIS = 350;
     private static final float SHAKE_PIXELS = 4.0F;
@@ -242,11 +243,11 @@ public class OcarinaScreen extends Screen {
         return attemptLength > 0 && played.size() >= attemptLength;
     }
 
-    /** The success animation: the note grows and flashes white, then shrinks away. {@code t} goes from 0 to 1. */
+    /** The success animation: the note turns white and quickly shrinks, then grows back to its size. {@code t} goes from 0 to 1. */
     private static void drawSuccessNote(GuiGraphics graphics, int left, int top, int slot, Note note, float t) {
-        float scale = t < SUCCESS_GROW_PART
-                ? 1 + SUCCESS_SCALE * t / SUCCESS_GROW_PART
-                : (1 + SUCCESS_SCALE) * (1 - Mth.square((t - SUCCESS_GROW_PART) / (1 - SUCCESS_GROW_PART)));
+        float scale = t < SUCCESS_SHRINK_PART
+                ? 1 - SUCCESS_SCALE * t / SUCCESS_SHRINK_PART
+                : 1 - SUCCESS_SCALE * Mth.square(1 - (t - SUCCESS_SHRINK_PART) / (1 - SUCCESS_SHRINK_PART));
         drawNote(graphics, left, top, slot, note, 1.0F, scale, true);
     }
 
