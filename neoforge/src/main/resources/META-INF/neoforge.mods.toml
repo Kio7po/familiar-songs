@@ -6,6 +6,7 @@ license = "TBD"
 modId = "${mod_id}"
 version = "${version}"
 displayName = "${mod_name}"
+logoFile = "assets/familiarsongs/icon.png"
 description = '''Link your tamed animals to an ocarina melody and summon them from anywhere.'''
 
 [[dependencies.${mod_id}]]

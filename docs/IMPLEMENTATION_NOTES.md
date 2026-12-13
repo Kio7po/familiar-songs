@@ -87,7 +87,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ## Increment 3 — summon minigame
 
 ### Modules
-- `item.OcarinaItem` / `item.FsItems`: the placeholder ocarina (stack size 1, creative tab "Tools & Utilities", no recipe yet). `FsItems.register` receives the loader's registry as a callback, so the item is created in common code and registered at each loader's registration time.
+- `item.OcarinaItem` / `item.FsItems`: the placeholder ocarina (stack size 1, creative tab "Tools & Utilities", recipes added in increment 6). `FsItems.register` receives the loader's registry as a callback, so the item is created in common code and registered at each loader's registration time.
 - `minigame.MelodyMatcher`: pure decision for the notes played so far: `WAIT`, `MATCH`, `MATCH_AFTER_DELAY` (a longer melody starts with it) or `FAIL` (length limit reached).
 - `minigame.SummonMinigame`: the server sessions (one per player): notes, delayed match, inactivity timeout, end on leave/death/Esc.
 - `minigame.MinigameSounds`: every sound of the minigame in one place (note instrument, error and success jingles), so they are easy to change. `JinglePlayer` plays a jingle's tones on later ticks.
@@ -138,13 +138,13 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - An item in the main hand keeps its vanilla priority over an ocarina in the off-hand, because the loaders ask the main hand first. Consequence (checked in vanilla's `Wolf.mobInteract`): with an empty main hand, sneak + right-click on an owned wolf makes it sit, so an off-hand ocarina never links a wolf. Accepted: linking from the off-hand is not important; to revisit if players find it annoying.
 - Only creatures (`Mob` or `OwnableEntity`) take the click: boats, minecarts, item frames and armor stands keep their own action.
 - On the client, the hook takes the click for any creature; the server decides whether the entity can be linked and answers with a message.
-- When an attempt is complete, its notes turn the guide colour until the next note starts a new attempt, so the end of each attempt is visible.
+- When an attempt is complete, its notes are drawn half transparent, like guide notes, until the next note starts a new attempt, so the end of each attempt is visible.
 - The staff clears itself when a new attempt starts (the first note after a full attempt), on the client, so a fast next note is never wiped out by a late server reply.
 - Jingles (provisional, `MinigameSounds`): prompt = chime at 1.0 then 1.26 (3 ticks apart); warning = two "bit" notes at 0.84 (4 ticks apart).
 - Messages after linking: "<name> is now linked", or "... <old name> has been unlinked" when replacing. The melody is not shown as text; the book will show it.
 
 ### Config
-- `minigame.showFirstMelody`: false. If true, during the second play the first melody is shown on the staff as a guide, in the guide colour (a lighter, less saturated version of the note colour). Placed in `minigame` instead of a new `linking` section, next to the other minigame settings.
+- `minigame.showFirstMelody`: false. If true, during the second play the first melody is shown on the staff as a guide, half transparent. Placed in `minigame` instead of a new `linking` section, next to the other minigame settings.
 - The cancel distance (8 blocks) is fixed, not configurable.
 
 ### Not covered by automated tests
@@ -170,7 +170,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Keys: shown as one line below the staff ("Space · S · D…"), as the reading player has them bound. Not under each note as first proposed: on the 114-pixel page, key names like "Space" are wider than the gap between notes. The separator ` · ` was kept over `·` alone and a single space, which take less room but are harder to read (compared on in-game screenshots).
 - Layout: the book and its "Done" button are centered vertically. Vanilla draws the book at the top of the screen.
 - Staff: the gap between notes shrinks for long melodies so they fit (up to 14 pixels). The page has no real room for much longer melodies. Future ideas (user): adjust the gap to the melody's length so every melody takes about the same width, or a layout with two pages side by side. Known issue, left for now: at 16 notes (the configuration maximum) the keys line takes four lines and overlaps the previous-page arrow. At 6 notes (the default) it takes two lines and fits. Lengths in between were not checked.
-- `client.Staff`: the staff drawing shared by the ocarina screen and the book (lines, note heights, notes as squares). Each screen sets its own line spacing, note size and colours, since the backgrounds differ (dark game screen, book paper).
+- `client.Staff`: the staff drawing shared by the ocarina screen and the book (lines, note heights, notes as squares (book) or sprites (ocarina screen)). Each screen sets its own line spacing, note size and colours, since the backgrounds differ (dark game screen, book paper).
 - Dimension names: our own translations for the three vanilla dimensions (1.21.1 has none); other dimensions show their id.
 - Removing a link does not require the ocarina in hand: the server only checks that the link is the player's.
 - A link whose entity has no tracking data is not shown (it should not happen: linking always tracks the entity).
@@ -181,6 +181,15 @@ Decisions taken by Claude without explicit instructions are marked as such until
 
 ### Not covered by automated tests
 - The book screen itself (layout, picture, page buttons, confirmation). The tests check the pages the server builds, the coordinates option, removal, and that the stored appearance recreates the look on a new entity (collar colour, sitting, variant, baby).
+
+## Increment 6 — recipes and assets
+
+- `item.FsItems`: `unfired_ocarina`, a plain item (stack size 1).
+- Recipes in `data/familiarsongs/recipe/`, vanilla 1.21.1 format, category `misc`: `unfired_ocarina` (shaped crafting) and `ocarina` (smelting). There is only a smelting recipe, so the smoker, blast furnace and campfire do not accept the unfired ocarina.
+- Recipe book unlocks: advancements in `data/familiarsongs/advancement/recipes/misc/`, same format as vanilla's.
+- Ocarina screen sprites in `textures/gui/sprites/ocarina/`: `note_button` (11×11, grey), one symbol per note `note_<note>` (11×11) and `clef` (12×29, drawn at twice its size). The button is tinted with the note's colour (`client.NoteColors`) so that its face gets that colour; the symbol is drawn on top without tint. Guide notes and finished attempts are drawn at half opacity, since a sprite cannot be lightened like a plain colour.
+- Mod icon: `assets/familiarsongs/icon.png`, the ocarina texture with 2 transparent pixels of padding on each side (20×20), scaled to 160×160 without smoothing, used by both loaders. A rendered alternative (the ocarina in 3D over a music-note background, made with Claude) is kept as `tools/icon/icon-rendered.png`, with the tools that made it.
+- Hand-made textures: ocarina, unfired ocarina, note button and symbols, clef, the book's trash icons.
 
 ## Multi-loader (v0.3.0)
 

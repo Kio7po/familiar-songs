@@ -178,7 +178,8 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Linking, melody in use**: the warning comes after the first play, with a warning jingle; playing it the second time confirms the replacement, Esc cancels.
 - **Linking, mismatch**: detected when the second play reaches the melody length (like the summon). Error jingle; retries are unlimited until the inactivity timeout.
 - **Linking, guide**: the first melody is not shown during the second play by default; a server config option shows it.
-- **Linking, between plays**: the notes of the finished attempt turn the guide colour (a lighter, less saturated version of the note colour), the staff clears when the next note is played, a "play it again" message is shown and a short prompt jingle plays (provisional).
+- **Linking, between plays**: the notes of the finished attempt are drawn half transparent, the staff clears when the next note is played, a "play it again" message is shown and a short prompt jingle plays (provisional).
+- **Ocarina screen**: each note is drawn as a button in the note's colour with its own symbol (Zelda style), and the staff starts with a clef. The book keeps small squares, in the same note colours: its staff is too small for the buttons (a reduced version may be tried later).
 
 ### Music sheet book
 - **One page per link**, with the vanilla book look (texture, page arrows), centered on the screen.
@@ -198,7 +199,8 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 
 ### Content
 - Unfired ocarina is cooked in the **furnace only**.
-- Textures: Claude makes placeholder textures; the user will provide final ones.
+- **Unfired ocarina**: stack size 1, next to the ocarina in the creative tab. Furnace: 200 ticks, 0.3 experience (vanilla brick's values). Both recipes unlock in the recipe book like vanilla's (crafting when the player has a clay ball, furnace when they have an unfired ocarina). The crafting shape also works mirrored.
+- Textures: placeholder textures may be made with Claude; final ones are hand made by the user. The mod icon is the ocarina texture with transparent padding.
 - Messages in the **action bar**. Languages: **English and Spanish**.
 
 ### Technical

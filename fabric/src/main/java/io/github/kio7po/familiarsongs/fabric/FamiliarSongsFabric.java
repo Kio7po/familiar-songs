@@ -41,7 +41,10 @@ public final class FamiliarSongsFabric implements ModInitializer {
         NeoForgeConfigRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ModConfig.Type.SERVER, FsConfig.SPEC);
 
         FsItems.register((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> entries.accept(FsItems.ocarina()));
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
+            entries.accept(FsItems.ocarina());
+            entries.accept(FsItems.unfiredOcarina());
+        });
 
         PayloadTypeRegistry.playC2S().register(NotePlayedPayload.TYPE, NotePlayedPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(StopPlayingPayload.TYPE, StopPlayingPayload.CODEC);

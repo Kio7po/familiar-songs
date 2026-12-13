@@ -4,6 +4,7 @@ import io.github.kio7po.familiarsongs.test.BookGameTests;
 import io.github.kio7po.familiarsongs.test.LinkGameTests;
 import io.github.kio7po.familiarsongs.test.LinkingGameTests;
 import io.github.kio7po.familiarsongs.test.MinigameGameTests;
+import io.github.kio7po.familiarsongs.test.RecipeGameTests;
 import io.github.kio7po.familiarsongs.test.SummonGameTests;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -32,7 +33,7 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 @Mod("familiarsongs_gametest")
 public final class FamiliarSongsGameTestsNeoForge {
     private static final List<Class<?>> TEST_CLASSES = List.of(SummonGameTests.class, LinkGameTests.class, MinigameGameTests.class,
-            LinkingGameTests.class, BookGameTests.class);
+            LinkingGameTests.class, BookGameTests.class, RecipeGameTests.class);
 
     public FamiliarSongsGameTestsNeoForge(IEventBus modBus) {
         modBus.addListener((RegisterGameTestsEvent e) -> e.register(FamiliarSongsGameTestsNeoForge.class));

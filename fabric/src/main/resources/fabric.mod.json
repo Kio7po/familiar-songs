@@ -6,6 +6,7 @@
   "description": "Link your tamed animals to an ocarina melody and summon them from anywhere.",
   "authors": [],
   "license": "TBD",
+  "icon": "assets/familiarsongs/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [

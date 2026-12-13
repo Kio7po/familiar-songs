@@ -31,6 +31,7 @@
   "familiarsongs.command.links.entry": " - %s: %s",
   "familiarsongs.command.link.confirm_hint": "Ejecuta de nuevo el comando terminando con \"replace\" para confirmar.",
   "item.familiarsongs.ocarina": "Ocarina",
+  "item.familiarsongs.unfired_ocarina": "Ocarina sin cocer",
   "familiarsongs.minigame.summon": "Toca una melodía",
   "familiarsongs.minigame.link": "Vinculando a %s: toca una melodía",
   "familiarsongs.minigame.link.again": "Tócala otra vez",
