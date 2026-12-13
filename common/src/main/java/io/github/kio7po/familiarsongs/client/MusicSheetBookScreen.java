@@ -40,14 +40,16 @@ import net.minecraft.world.level.Level;
  * to remove the link after a confirmation. The pages come from the server ({@code OpenBookPayload}).
  */
 public class MusicSheetBookScreen extends Screen {
-    // Layout of the vanilla book (BookViewScreen), which draws its texture 2 pixels from the top.
+    // Layout of the vanilla book (BookViewScreen), relative to the top of the book texture. Vanilla draws the book
+    // at the top of the screen; here the book and its "Done" button are centered vertically.
     private static final int IMAGE_WIDTH = 192;
     private static final int TEXT_X = 36;
-    private static final int TEXT_Y = 32;
-    private static final int PAGE_INDICATOR_Y = 18;
+    private static final int TEXT_Y = 30;
+    private static final int PAGE_INDICATOR_Y = 16;
     private static final int TEXT_WIDTH = 114;
-    private static final int PAGE_BUTTONS_Y = 159;
-    private static final int DONE_BUTTON_Y = 196;
+    private static final int PAGE_BUTTONS_Y = 157;
+    private static final int DONE_BUTTON_Y = 194;
+    private static final int TOTAL_HEIGHT = DONE_BUTTON_Y + 20;
 
     private static final int PICTURE_HEIGHT = 32;
     private static final int STAFF_LINE_SPACING = 5;
@@ -64,6 +66,8 @@ public class MusicSheetBookScreen extends Screen {
     /** Picture of each page's entity, created on first use; an absent value means it cannot be drawn. */
     private final Map<Integer, Optional<LivingEntity>> pictures = new HashMap<>();
     private int page;
+    /** Top of the book texture on the screen. */
+    private int top;
     private PageButton forwardButton;
     private PageButton backButton;
     private ImageButton removeButton;
@@ -81,11 +85,12 @@ public class MusicSheetBookScreen extends Screen {
     @Override
     protected void init() {
         int left = left();
+        top = Math.max(2, (height - TOTAL_HEIGHT) / 2);
         addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, b -> onClose())
-                .bounds(width / 2 - 100, DONE_BUTTON_Y, 200, 20).build());
-        forwardButton = addRenderableWidget(new PageButton(left + 116, PAGE_BUTTONS_Y, true, b -> turnPage(1), true));
-        backButton = addRenderableWidget(new PageButton(left + 43, PAGE_BUTTONS_Y, false, b -> turnPage(-1), true));
-        removeButton = addRenderableWidget(new ImageButton(left + TEXT_X + TEXT_WIDTH - REMOVE_SIZE, TEXT_Y - 1,
+                .bounds(width / 2 - 100, top + DONE_BUTTON_Y, 200, 20).build());
+        forwardButton = addRenderableWidget(new PageButton(left + 116, top + PAGE_BUTTONS_Y, true, b -> turnPage(1), true));
+        backButton = addRenderableWidget(new PageButton(left + 43, top + PAGE_BUTTONS_Y, false, b -> turnPage(-1), true));
+        removeButton = addRenderableWidget(new ImageButton(left + TEXT_X + TEXT_WIDTH - REMOVE_SIZE, top + TEXT_Y - 1,
                 REMOVE_SIZE, REMOVE_SIZE, REMOVE_SPRITES, b -> confirmRemove()));
         removeButton.setTooltip(Tooltip.create(Component.translatable("familiarsongs.book.remove")));
         updateButtons();
@@ -121,20 +126,20 @@ public class MusicSheetBookScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.blit(BookViewScreen.BOOK_LOCATION, left(), 2, 0, 0, IMAGE_WIDTH, IMAGE_WIDTH);
+        graphics.blit(BookViewScreen.BOOK_LOCATION, left(), top, 0, 0, IMAGE_WIDTH, IMAGE_WIDTH);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int x = left() + TEXT_X;
-        int y = TEXT_Y;
+        int y = top + TEXT_Y;
         if (entries.isEmpty()) {
             drawWrapped(graphics, Component.translatable("familiarsongs.book.empty"), x, y, TEXT_COLOR);
             return;
         }
         Component indicator = Component.translatable("book.pageIndicator", page + 1, entries.size());
-        graphics.drawString(font, indicator, left() + 148 - font.width(indicator), PAGE_INDICATOR_Y, TEXT_COLOR, false);
+        graphics.drawString(font, indicator, left() + 148 - font.width(indicator), top + PAGE_INDICATOR_Y, TEXT_COLOR, false);
 
         BookEntry entry = entries.get(page);
         FormattedText name = font.substrByWidth(entry.name(), TEXT_WIDTH - REMOVE_SIZE - 3);

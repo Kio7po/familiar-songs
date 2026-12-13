@@ -98,7 +98,7 @@ public class OcarinaScreen extends Screen {
 
     private void play(Note note) {
         // Cleared here rather than when the server answers, so a fast next note is never wiped out by a late reply.
-        if (attemptLength > 0 && played.size() >= attemptLength) {
+        if (attemptFinished()) {
             played.clear();
         }
         played.add(note);
@@ -159,9 +159,14 @@ public class OcarinaScreen extends Screen {
         }
         int first = Math.max(0, played.size() - MAX_SHOWN);
         for (int i = first; i < played.size(); i++) {
-            drawNote(graphics, left, top, i - first, played.get(i), NOTE_COLOR);
+            drawNote(graphics, left, top, i - first, played.get(i), attemptFinished() ? GUIDE_COLOR : NOTE_COLOR);
         }
         graphics.drawCenteredString(font, status, width / 2, lineY(top, Note.values()[0]) + 20, STATUS_COLOR);
+    }
+
+    /** The staff holds a full attempt: its notes turn grey until the next note starts a new one. */
+    private boolean attemptFinished() {
+        return attemptLength > 0 && played.size() >= attemptLength;
     }
 
     private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, int color) {
