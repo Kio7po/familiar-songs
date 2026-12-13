@@ -12,13 +12,24 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * What is known about a tracked entity while it may be unloaded: where it was last seen,
- * its type and its custom name (if any).
+ * its type, its custom name (if any) and its {@link Appearance} (empty if not known yet).
  */
-public record TrackedEntity(KnownLocation location, ResourceLocation type, @Nullable Component customName) {
+public record TrackedEntity(KnownLocation location, ResourceLocation type, @Nullable Component customName,
+                            CompoundTag appearance) {
+
+    public TrackedEntity {
+        appearance = appearance.copy();
+    }
 
     /** Snapshot of a loaded entity. */
     public static TrackedEntity of(Entity entity) {
-        return new TrackedEntity(KnownLocation.of(entity), EntityType.getKey(entity.getType()), entity.getCustomName());
+        return new TrackedEntity(KnownLocation.of(entity), EntityType.getKey(entity.getType()), entity.getCustomName(),
+                Appearance.capture(entity));
+    }
+
+    @Override
+    public CompoundTag appearance() {
+        return appearance.copy();
     }
 
     /** Custom name if it has one, otherwise the translated name of its entity type. */
@@ -36,6 +47,7 @@ public record TrackedEntity(KnownLocation location, ResourceLocation type, @Null
         if (customName != null) {
             tag.putString("name", Component.Serializer.toJson(customName, registries));
         }
+        tag.put("appearance", appearance.copy());
         return tag;
     }
 
@@ -47,6 +59,7 @@ public record TrackedEntity(KnownLocation location, ResourceLocation type, @Null
             return null;
         }
         Component name = tag.contains("name") ? Component.Serializer.fromJson(tag.getString("name"), registries) : null;
-        return new TrackedEntity(location, type, name);
+        // Missing in data saved before v0.6.0: empty until the entity is next seen loaded.
+        return new TrackedEntity(location, type, name, tag.getCompound("appearance"));
     }
 }
