@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "familiarsongs:item/ocarina"
+  },
+  "display": {
+    "thirdperson_righthand": { "rotation": [0, -30, -40], "translation": [0, -1, 0], "scale": [0.5, 0.5, 0.5] },
+    "thirdperson_lefthand": { "rotation": [0, -30, -40], "translation": [0, -1, 0], "scale": [0.5, 0.5, 0.5] },
+    "firstperson_righthand": { "rotation": [0, 0, -40], "translation": [0, 0, 0], "scale": [0.25, 0.25, 0.25] },
+    "firstperson_lefthand": { "rotation": [0, 0, -40], "translation": [0, 0, 0], "scale": [0.25, 0.25, 0.25] }
+  }
+}

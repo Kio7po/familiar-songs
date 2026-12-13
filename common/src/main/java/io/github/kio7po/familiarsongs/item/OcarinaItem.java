@@ -18,8 +18,8 @@ import net.minecraft.world.level.Level;
  * {@link #use} (when sneaking, vanilla skips the block's action). Sneak + right-click on an entity (linking) is
  * handled by {@link OcarinaEntityUse}.
  * <p>
- * While a minigame lasts the server makes the player use the ocarina ({@link #isPlaying}), which vanilla shows to every
- * client with the goat horn pose.
+ * While a minigame lasts the server makes the player use the ocarina ({@link #isPlaying}), which every
+ * client then shows with the ocarina pose ({@code OcarinaPose}).
  */
 public class OcarinaItem extends Item {
     /** Longer than any minigame: the server stops the use when the minigame ends. */
@@ -36,7 +36,8 @@ public class OcarinaItem extends Item {
 
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.TOOT_HORN;
+        // The pose is custom; without its hooks, vanilla holds the item as usual.
+        return UseAnim.NONE;
     }
 
     @Override

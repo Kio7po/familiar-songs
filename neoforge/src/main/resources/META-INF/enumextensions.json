@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "enum": "net/minecraft/client/model/HumanoidModel$ArmPose",
+      "name": "FAMILIARSONGS_OCARINA",
+      "constructor": "(ZLnet/neoforged/neoforge/client/IArmPoseTransformer;)V",
+      "parameters": {
+        "class": "io/github/kio7po/familiarsongs/neoforge/client/OcarinaClientExtensions",
+        "field": "ARM_POSE"
+      }
+    }
+  ]
+}
