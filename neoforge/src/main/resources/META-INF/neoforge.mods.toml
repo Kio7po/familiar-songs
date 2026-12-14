@@ -10,6 +10,9 @@ logoFile = "assets/familiarsongs/icon.png"
 enumExtensions = "META-INF/enumextensions.json"
 description = '''Link your tamed animals to an ocarina melody and summon them from anywhere.'''
 
+[[mixins]]
+config = "familiarsongs.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"

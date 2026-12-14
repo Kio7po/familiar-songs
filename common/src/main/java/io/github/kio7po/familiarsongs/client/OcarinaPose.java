@@ -16,8 +16,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * How a player playing the ocarina looks. Each loader calls these from its own hooks; this class only uses vanilla.
  * <p>
- * Third person: both hands bring the ocarina to the mouth, following the head's pitch and yaw. First person: the
- * ocarina alone, centred and raised. While played, the ocarina switches to its {@code ocarina_playing} item model
+ * Third person: both hands bring the ocarina to the mouth, following the head's pitch and yaw, and hold still (no
+ * idle sway, as with the spyglass). First person: the ocarina alone, centred, with its mouthpiece below the
+ * crosshair. While played, the ocarina switches to its {@code ocarina_playing} item model
  * (through {@link #PLAYING_PROPERTY}), whose display transforms hold it level in both views.
  */
 public final class OcarinaPose {
@@ -30,7 +31,7 @@ public final class OcarinaPose {
     /** The same limit the vanilla horn pose puts on the head's pitch. */
     private static final float MAX_HEAD_PITCH = 1.2F;
     /** First-person position of the ocarina, in the units of the vanilla held-item transform. */
-    private static final float FIRST_PERSON_Y = -0.31F;
+    private static final float FIRST_PERSON_Y = -0.43F;
     private static final float FIRST_PERSON_Z = -0.72F;
 
     private OcarinaPose() {
@@ -53,6 +54,11 @@ public final class OcarinaPose {
     /** The {@link #PLAYING_PROPERTY} value: whether this stack is the ocarina the entity is playing. */
     public static float playingProperty(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
         return entity != null && OcarinaItem.isPlaying(entity) && entity.getItemInHand(entity.getUsedItemHand()) == stack ? 1.0F : 0.0F;
+    }
+
+    /** Whether the entity's arms skip vanilla's idle sway: while playing they hold the ocarina still. */
+    public static boolean holdsArmsStill(LivingEntity entity) {
+        return OcarinaItem.isPlaying(entity);
     }
 
     /** Poses both arms. Called once the head has its rotation, in place of posing the arm that uses the item. */
