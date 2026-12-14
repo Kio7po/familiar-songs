@@ -25,7 +25,7 @@ public final class OcarinaPose {
     /** Item model property: 1 for the ocarina being played, 0 otherwise. */
     public static final ResourceLocation PLAYING_PROPERTY = FamiliarSongs.id("playing");
     /** Arm pitch above hanging straight down, so the hands reach the mouth (the vanilla horn pose uses about 85°). */
-    private static final float ARM_RAISE = 1.6F;
+    private static final float ARM_RAISE = 1.45F;
     /** Yaw of each arm towards the middle, so both hands meet in front of the mouth. */
     private static final float ARM_INWARDS = 0.5F;
     /** The same limit the vanilla horn pose puts on the head's pitch. */
