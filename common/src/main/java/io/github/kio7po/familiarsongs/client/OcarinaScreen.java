@@ -88,11 +88,17 @@ public class OcarinaScreen extends Screen {
     private final Set<Note> held = EnumSet.noneOf(Note.class);
     private boolean closedByServer;
     /**
-     * The server ended the minigame while a note key was still held. The screen stays open, ignoring notes,
-     * until the keys are released: closing a screen marks every physically held key as pressed in the game
-     * ({@code KeyMapping.setAll()}), so a held Space would make the player jump and a held W walk.
+     * The server ended the minigame. The screen stays open, ignoring notes, until its animation ends and the note keys
+     * that were held when the minigame ended ({@link #heldSinceEnd}) are released: closing a screen marks every
+     * physically held key as pressed in the game ({@code KeyMapping.setAll()}), so a note held at the end would make
+     * the player jump (Space) or walk (W).
      */
     private boolean waitingForRelease;
+    /**
+     * Note keys held down since the minigame ended. A key released after the end leaves this set for good: pressing it
+     * again (to walk right after the animation, say) does not keep the screen open, and the game then gets it as held.
+     */
+    private final Set<Note> heldSinceEnd = EnumSet.noneOf(Note.class);
     /** The last effect the server sent, and when it started; null for none. */
     private OcarinaEffectPayload.Effect effect;
     private long effectStart;
@@ -132,8 +138,9 @@ public class OcarinaScreen extends Screen {
         for (Note note : Note.values()) {
             if (FsKeyMappings.forNote(note).matches(keyCode, scanCode)) {
                 held.remove(note);
+                heldSinceEnd.remove(note);
                 if (waitingForRelease) {
-                    closeIfNoNoteKeyIsDown();
+                    closeWhenReady();
                 }
                 return true;
             }
@@ -172,35 +179,45 @@ public class OcarinaScreen extends Screen {
         this.effectStart = Util.getMillis();
     }
 
-    /** The server ended the minigame: close without telling it back, once no note key is held. */
+    /**
+     * The server ended the minigame: close without telling it back, once the animation has ended and the note keys
+     * held at this moment have been released.
+     */
     public void closeFromServer() {
         closedByServer = true;
         waitingForRelease = true;
-        closeIfNoNoteKeyIsDown();
+        for (Note note : Note.values()) {
+            if (isKeyDown(note)) {
+                heldSinceEnd.add(note);
+            }
+        }
+        closeWhenReady();
     }
 
     @Override
     public void tick() {
         // Also checked every tick, in case a key release never reaches the screen (e.g. the window lost focus).
         if (waitingForRelease) {
-            closeIfNoNoteKeyIsDown();
+            closeWhenReady();
         }
     }
 
-    private void closeIfNoNoteKeyIsDown() {
+    private void closeWhenReady() {
+        heldSinceEnd.removeIf(note -> !isKeyDown(note));
         if (effect != null && Util.getMillis() - effectStart < effectMillis(effect)) {
             return;
         }
-        long window = minecraft.getWindow().getWindow();
-        for (Note note : Note.values()) {
-            // KeyMapping has no public getter for its current key in vanilla; its saved name is public.
-            InputConstants.Key key = InputConstants.getKey(FsKeyMappings.forNote(note).saveString());
-            if (key.getType() == InputConstants.Type.KEYSYM && key.getValue() != InputConstants.UNKNOWN.getValue()
-                    && InputConstants.isKeyDown(window, key.getValue())) {
-                return;
-            }
+        if (heldSinceEnd.isEmpty()) {
+            onClose();
         }
-        onClose();
+    }
+
+    /** Whether the note's key is physically down (keyboard keys only). */
+    private boolean isKeyDown(Note note) {
+        // KeyMapping has no public getter for its current key in vanilla; its saved name is public.
+        InputConstants.Key key = InputConstants.getKey(FsKeyMappings.forNote(note).saveString());
+        return key.getType() == InputConstants.Type.KEYSYM && key.getValue() != InputConstants.UNKNOWN.getValue()
+                && InputConstants.isKeyDown(minecraft.getWindow().getWindow(), key.getValue());
     }
 
     @Override
