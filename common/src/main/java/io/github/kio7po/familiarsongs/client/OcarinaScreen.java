@@ -31,9 +31,9 @@ import org.lwjgl.glfw.GLFW;
  * with the notes played so far. Each note is shown and heard at once, then sent to the server, which decides
  * what it means, sends status messages and closes this screen when the minigame ends.
  * <p>
- * Animations: each played note pops and leaves a ripple; a melody played correctly to the end makes its notes flash
- * white and beat inwards (a quick shrink, then back to their size); an error shakes the staff. The screen stays open
- * until the last animation ends.
+ * Animations: each played note pops and leaves a ripple; a melody played correctly to the end makes its notes beat
+ * inwards and flash white (a quick shrink while turning white, then back to their size and colour); an error shakes
+ * the staff. The screen stays open until the last animation ends.
  * <p>
  * F1 hides the screen (staff and background blur) and shows it again, as vanilla's F1 does with the HUD; the notes
  * still play while it is hidden.
@@ -71,7 +71,7 @@ public class OcarinaScreen extends Screen {
     private static final long SUCCESS_MILLIS = 500;
     /** Part of the success animation spent shrinking, before growing back to the note's size. */
     private static final float SUCCESS_SHRINK_PART = 0.3F;
-    /** How much smaller a note is at the bottom of the success beat. */
+    /** How much smaller a note is at the bottom of the success beat, where it is fully white. */
     private static final float SUCCESS_SCALE = 0.25F;
     private static final long SHAKE_MILLIS = 350;
     private static final float SHAKE_PIXELS = 4.0F;
@@ -247,7 +247,7 @@ public class OcarinaScreen extends Screen {
         float success = progress(now, OcarinaEffectPayload.Effect.SUCCESS);
         if (success < 0) {
             for (int i = 0; i < Math.min(guide.size(), MAX_SHOWN); i++) {
-                drawNote(graphics, left, top, i, guide.get(i), GUIDE_ALPHA, 1.0F, false);
+                drawNote(graphics, left, top, i, guide.get(i), GUIDE_ALPHA, 1.0F, 0.0F);
             }
         }
         int first = Math.max(0, played.size() - MAX_SHOWN);
@@ -261,10 +261,10 @@ public class OcarinaScreen extends Screen {
             long age = now - playedAt.get(i);
             if (age < RIPPLE_MILLIS) {
                 float t = age / (float) RIPPLE_MILLIS;
-                drawButton(graphics, left, top, slot, note, RIPPLE_ALPHA * (1 - t), 1 + t, false);
+                drawButton(graphics, left, top, slot, note, RIPPLE_ALPHA * (1 - t), 1 + t, 0.0F);
             }
             float pop = age < POP_MILLIS ? POP_SCALE * Mth.square(1 - age / (float) POP_MILLIS) : 0;
-            drawNote(graphics, left, top, slot, note, attemptFinished() ? GUIDE_ALPHA : 1.0F, 1 + pop, false);
+            drawNote(graphics, left, top, slot, note, attemptFinished() ? GUIDE_ALPHA : 1.0F, 1 + pop, 0.0F);
         }
         graphics.drawCenteredString(font, status, width / 2, STAFF.bottom(top) + 20, STATUS_COLOR);
     }
@@ -274,17 +274,20 @@ public class OcarinaScreen extends Screen {
         return attemptLength > 0 && played.size() >= attemptLength;
     }
 
-    /** The success animation: the note turns white and quickly shrinks, then grows back to its size. {@code t} goes from 0 to 1. */
+    /**
+     * The success animation: the note quickly shrinks while turning white, then grows back to its size and colour.
+     * {@code t} goes from 0 to 1.
+     */
     private static void drawSuccessNote(GuiGraphics graphics, int left, int top, int slot, Note note, float t) {
-        float scale = t < SUCCESS_SHRINK_PART
-                ? 1 - SUCCESS_SCALE * t / SUCCESS_SHRINK_PART
-                : 1 - SUCCESS_SCALE * Mth.square(1 - (t - SUCCESS_SHRINK_PART) / (1 - SUCCESS_SHRINK_PART));
-        drawNote(graphics, left, top, slot, note, 1.0F, scale, true);
+        float beat = t < SUCCESS_SHRINK_PART
+                ? t / SUCCESS_SHRINK_PART
+                : Mth.square(1 - (t - SUCCESS_SHRINK_PART) / (1 - SUCCESS_SHRINK_PART));
+        drawNote(graphics, left, top, slot, note, 1.0F, 1 - SUCCESS_SCALE * beat, beat);
     }
 
-    /** Draws a note: its button in the note's colour (or white) with its symbol on top. */
-    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, boolean white) {
-        drawButton(graphics, left, top, slot, note, alpha, scale, white);
+    /** Draws a note: its button in the note's colour, mixed with white by {@code whiteness} (0 to 1), with its symbol on top. */
+    private static void drawNote(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, float whiteness) {
+        drawButton(graphics, left, top, slot, note, alpha, scale, whiteness);
         if (scale <= 0) {
             return;
         }
@@ -295,12 +298,12 @@ public class OcarinaScreen extends Screen {
         graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    /** Draws only a note's button, tinted with the note's colour, or white. Also used alone for the ripple. */
-    private static void drawButton(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, boolean white) {
+    /** Draws only a note's button, tinted with the note's colour mixed with white by {@code whiteness}. Also used alone for the ripple. */
+    private static void drawButton(GuiGraphics graphics, int left, int top, int slot, Note note, float alpha, float scale, float whiteness) {
         if (scale <= 0) {
             return;
         }
-        int color = white ? 0xFFFFFFFF : NoteColors.of(note);
+        int color = FastColor.ARGB32.lerp(whiteness, NoteColors.of(note), 0xFFFFFFFF);
         RenderSystem.enableBlend();
         withScale(graphics, left, top, slot, note, scale, () -> {
             // Factors above 1 brighten: the shader multiplies the texture by them and clamps the result.

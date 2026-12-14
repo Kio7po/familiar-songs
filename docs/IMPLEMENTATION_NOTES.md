@@ -104,7 +104,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Details
 - Summon: cooldown (vanilla item cooldown) is applied when a summon starts, not on `FAIL` or timeout. The result goes to the action bar, with the success jingle, or the error jingle on any failure (no room, not found, …).
 - Inactivity timeout: the screen just closes, no sound.
-- Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame while a note key is still held, the screen closes only once the keys are released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing).
+- Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame, the screen closes after its animation (increment 7), once the note keys held at that moment have been released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing). A key released after the end and pressed again (to walk right after the animation) does not keep the screen open, and the game then gets it as held.
 - Jingles: error = bass notes at pitch 0.707 then 0.5 (4 ticks apart); success = chime at 1.0, 1.26, 1.498 (a major triad, 3 ticks apart).
 - Sneak + right-click with no target did nothing yet (the book came in increment 5).
 - `NetworkHelper.sendToPlayer` drops a payload the client cannot receive (a client without the mod, or a game test's mock player). NeoForge refuses to send to such a connection; Fabric does not check. Dropping on both keeps them the same.
@@ -190,6 +190,39 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Ocarina screen sprites in `textures/gui/sprites/ocarina/`: `note_button` (11×11, grey), one symbol per note `note_<note>` (11×11) and `clef` (12×29, drawn at twice its size). The button is tinted with the note's colour (`client.NoteColors`) so that its face gets that colour; the symbol is drawn on top without tint. Guide notes and finished attempts are drawn at half opacity, since a sprite cannot be lightened like a plain colour.
 - Mod icon: `assets/familiarsongs/icon.png`, the ocarina texture with 2 transparent pixels of padding on each side (20×20), scaled to 160×160 without smoothing, used by both loaders. A rendered alternative (the ocarina in 3D over a music-note background, made with Claude) is kept as `tools/icon/icon-rendered.png`, with the tools that made it.
 - Hand-made textures: ocarina, unfired ocarina, note button and symbols, clef, the book's trash icons.
+
+## Increment 7 — effects
+
+### Modules
+- `item.OcarinaItem`: the server makes the player use the ocarina while a minigame lasts (`MinigameUtils.startPlaying` / `stopPlaying`); `OcarinaItem.isPlaying` tells whether an entity is playing. Use duration 72000 ticks (longer than any minigame: the server stops the use when the minigame ends). The use animation is `NONE`: the pose is custom, and without its hooks vanilla holds the item as usual.
+- `client.OcarinaPose`: the pose, in vanilla code only; each loader calls it from its own hooks. Arm angles, the first-person position, and the `familiarsongs:playing` item property.
+- `ocarina_playing.json` (item model): used while the ocarina is played, through the `playing` property in `ocarina.json`'s overrides. Its display transforms set the ocarina's angle, position and size in third and first person.
+- `network.OcarinaEffectPayload` (server → client): the success or error animation, sent before `CloseOcarinaPayload`.
+- `client.OcarinaScreen`: the screen animations and the F1 toggle.
+
+### Loader hooks
+- NeoForge: the arm pose is a custom `HumanoidModel.ArmPose` (enum extension, `META-INF/enumextensions.json`) returned by `IClientItemExtensions.getArmPose`; first person uses `IClientItemExtensions.applyForgeHandTransform`. The `playing` property is registered with `ItemProperties.register`.
+- Fabric: mixins on `HumanoidModel.poseRightArm` / `poseLeftArm` (pose) and `ItemInHandRenderer.renderArmWithItem` (first person); the property is registered with `FabricModelPredicateProviderRegistry`.
+- Both loaders: a mixin skips `AnimationUtils.bobModelPart` in `HumanoidModel.setupAnim` while playing (the idle sway). NeoForge has no hook after the model setup, where vanilla adds the sway, so this is NeoForge's only mixin.
+
+### Details
+- While an entity uses an item, vanilla only poses the arm that holds it; the hook poses both arms there, so crouching still lowers them as vanilla does.
+- In 1.21.1 vanilla has no first-person transform for `TOOT_HORN` (the goat horn's animation), so with it the item was drawn at its raw position, too big and cut by the screen edge. This is why the pose is custom.
+- The third-person display transform was worked out numerically from vanilla's transform chain (body, arm, `ItemInHandLayer`, display transform) with the target angle and position, then checked on screenshots. The ocarina is placed so that none of its pixels are inside the arms or the head.
+- First person: the hand projection always uses a 70° field of view, whatever the player's setting, so the ocarina's position on screen is the same for everyone.
+- No arm swing: the ocarina's use and its sneak-click on a creature return `CONSUME` instead of `SUCCESS`. Vanilla swings the arm only for `SUCCESS`, on the client and in the server's broadcast. Opening the book returns `SUCCESS` on the client, so it swings.
+- During the summon cooldown vanilla does not call the item at all (on both sides), so there is no swing and nothing happens, as before.
+- Note particle: sent by the server (`ServerLevel.sendParticles`) half a block in front of the player's eyes. Note particles take their colour from a note block note (0–24); the notes' pitches match notes 8, 11, 15, 17 and 20.
+- The client opens the ocarina screen before it learns the player is using the item: the screen payload is sent before the server starts the use. With no screen open, vanilla stops the use as soon as the use key is released.
+
+### Limitations
+- Refused links do not swing the arm (see SPEC §13, Effects): the client cannot know whether the entity is already linked or whether the limit is reached. Keeping the swing for the refusals the client can tell (wild mob, another player's pet) was possible, but not for all, so no refusal swings.
+- The ocarina sits just below the mouth: the arms cannot bend, and it rests on the hands.
+
+### Not covered by automated tests
+- The pose, the particles and the screen animations (checked on screenshots, both loaders for the pose). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, and that clicking a creature to link returns `CONSUME`.
+- The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
+- The off-hand ocarina's pose (left-hand transforms mirror the right ones) and the animation timing at real speed were not seen.
 
 ## Multi-loader (v0.3.0)
 
