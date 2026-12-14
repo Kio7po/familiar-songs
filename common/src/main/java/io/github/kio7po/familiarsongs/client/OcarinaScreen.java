@@ -24,6 +24,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * The ocarina while it is being played: a five-line staff, one line per note (D5 at the bottom, D6 at the top),
@@ -31,7 +32,11 @@ import net.minecraft.util.Mth;
  * what it means, sends status messages and closes this screen when the minigame ends.
  * <p>
  * Animations: each played note pops and leaves a ripple; a melody played correctly to the end makes its notes flash
- * white and beat inwards (a quick shrink, then back to their size); an error shakes the staff. The screen stays open until the last animation ends.
+ * white and beat inwards (a quick shrink, then back to their size); an error shakes the staff. The screen stays open
+ * until the last animation ends.
+ * <p>
+ * F1 hides the screen (staff and background blur) and shows it again, as vanilla's F1 does with the HUD; the notes
+ * still play while it is hidden.
  */
 public class OcarinaScreen extends Screen {
     private static final int NOTE_SPACING = 14;
@@ -91,6 +96,8 @@ public class OcarinaScreen extends Screen {
     /** The last effect the server sent, and when it started; null for none. */
     private OcarinaEffectPayload.Effect effect;
     private long effectStart;
+    /** Toggled with F1: nothing is drawn, not even the background blur. */
+    private boolean hidden;
 
     public OcarinaScreen(Component title, int attemptLength) {
         super(title);
@@ -112,6 +119,10 @@ public class OcarinaScreen extends Screen {
                 }
                 return true;
             }
+        }
+        if (keyCode == GLFW.GLFW_KEY_F1) {
+            hidden = !hidden;
+            return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
@@ -201,6 +212,9 @@ public class OcarinaScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (hidden) {
+            return;
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         long now = Util.getMillis();
         int left = (width - STAFF_WIDTH) / 2 + Math.round(shakeOffset(now));
