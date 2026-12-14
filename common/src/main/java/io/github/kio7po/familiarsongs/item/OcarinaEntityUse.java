@@ -19,8 +19,9 @@ public final class OcarinaEntityUse {
     }
 
     /**
-     * Returns {@link InteractionResult#SUCCESS} when the ocarina takes the click (the server starts the minigame or
-     * says why the entity cannot be linked), or {@link InteractionResult#PASS} to let vanilla handle it.
+     * Returns {@link InteractionResult#CONSUME} when the ocarina takes the click (the server starts the minigame or
+     * says why the entity cannot be linked), or {@link InteractionResult#PASS} to let vanilla handle it. Consumed
+     * rather than succeeded so that neither side swings the arm: the player goes straight into the playing pose.
      */
     public static InteractionResult onUseEntity(Player player, InteractionHand hand, Entity entity) {
         if (player.isSpectator() || !player.isShiftKeyDown()
@@ -34,6 +35,6 @@ public final class OcarinaEntityUse {
         if (player instanceof ServerPlayer serverPlayer) {
             LinkingMinigame.start(serverPlayer, entity);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.CONSUME;
     }
 }

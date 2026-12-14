@@ -49,13 +49,16 @@ public class OcarinaItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         // Each screen opens when the server sends its payload, so the client opens nothing here.
-        if (player instanceof ServerPlayer serverPlayer) {
-            if (player.isShiftKeyDown()) {
+        if (player.isShiftKeyDown()) {
+            if (player instanceof ServerPlayer serverPlayer) {
                 MusicSheetBook.open(serverPlayer);
-            } else {
-                SummonMinigame.start(serverPlayer);
             }
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+        if (player instanceof ServerPlayer serverPlayer) {
+            SummonMinigame.start(serverPlayer);
+        }
+        // Consumed without the arm swing (on either side): the player goes straight into the playing pose.
+        return InteractionResultHolder.consume(stack);
     }
 }
