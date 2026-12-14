@@ -30,7 +30,7 @@ public final class OcarinaPose {
     /** The same limit the vanilla horn pose puts on the head's pitch. */
     private static final float MAX_HEAD_PITCH = 1.2F;
     /** First-person position of the ocarina, in the units of the vanilla held-item transform. */
-    private static final float FIRST_PERSON_Y = -0.28F;
+    private static final float FIRST_PERSON_Y = -0.31F;
     private static final float FIRST_PERSON_Z = -0.72F;
 
     private OcarinaPose() {
