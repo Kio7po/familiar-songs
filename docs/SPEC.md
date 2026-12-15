@@ -79,7 +79,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - After each note, wait a **short delay** (configurable) before trying to match/summon. This lets a longer melody B be played even if a shorter old melody A is a prefix of B, as long as the player does not pause between notes.
 - A note sequence that matches no melody does not summon anything.
 - When the sequence reaches the longest stored melody length (or the default length, if it is longer) without a match: **error sound** and the minigame closes.
-- Correct melody: the entity is summoned next to the player.
+- Correct melody: the entity is summoned next to the player, preferably about 3 blocks in front of them (where they are looking) and on solid ground, and turned to face them. Without solid ground nearby (a player falling or flying), it is summoned in the air.
 
 ### 7.1 Melody length changes
 - If the default length changes in the config, old melodies are kept and stay playable.

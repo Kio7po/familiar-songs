@@ -21,8 +21,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
@@ -169,10 +171,11 @@ public final class SummonService {
         }
 
         Vec3 pos = spot.get();
+        float facingPlayer = yawTowards(pos, player.position());
         UUID uuid = entity.getUUID();
         ServerLevel from = (ServerLevel) entity.level();
         AABB box = entity.getBoundingBox();
-        boolean moved = entity.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), entity.getYRot(), entity.getXRot());
+        boolean moved = entity.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), facingPlayer, entity.getXRot());
         // A cross-dimension teleport replaces the Java object (same UUID), so look it up again.
         Entity arrived = targetLevel.getEntity(uuid);
         if (!moved || arrived == null || arrived.isRemoved()) {
@@ -182,6 +185,7 @@ public final class SummonService {
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
         stopMotion(arrived);
+        faceTowards(arrived, facingPlayer);
         if (!crossDimension) {
             restartTracking(targetLevel, arrived);
         }
@@ -189,6 +193,22 @@ public final class SummonService {
         effects.departed(from, box);
         effects.arrived(arrived);
         return SummonResult.SUCCESS;
+    }
+
+    /** The yaw of something at {@code from} looking at {@code to}, on the horizontal plane. */
+    private static float yawTowards(Vec3 from, Vec3 to) {
+        return (float) (Mth.atan2(to.z - from.z, to.x - from.x) * Mth.RAD_TO_DEG) - 90.0F;
+    }
+
+    /** Turns the entity's body and head to {@code yaw}: teleporting sets only the entity's rotation. */
+    private static void faceTowards(Entity entity, float yaw) {
+        entity.setYRot(yaw);
+        entity.setYHeadRot(yaw);
+        if (entity instanceof LivingEntity living) {
+            living.setYBodyRot(yaw);
+            living.yBodyRotO = yaw;
+            living.yHeadRotO = yaw;
+        }
     }
 
     /**

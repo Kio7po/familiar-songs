@@ -26,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Chicken;
@@ -124,6 +125,108 @@ public final class SummonGameTests {
         helper.assertTrue(departedLevel.get() == level, "departure shown in the old level");
         helper.assertValueEqual(departedBox.get(), before, "departure shown at the old position");
         helper.assertTrue(arrived.get() == wolf, "arrival shown on the moved wolf");
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_in_front")
+    public void summonPrefersASpotInFrontOfThePlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        Vec3 offset = wolf.position().subtract(player.position());
+        helper.assertTrue(Math.abs(offset.x - 3) <= 0.5 && Math.abs(offset.z) <= 0.5 && Math.abs(offset.y) < 0.01,
+                "wolf should be 3 blocks in front of the player, offset " + offset);
+        // From the wolf, the player is towards -x: yaw 90.
+        helper.assertTrue(Math.abs(Mth.wrapDegrees(wolf.getYRot() - 90)) < 1 && Math.abs(Mth.wrapDegrees(wolf.getYHeadRot() - 90)) < 1,
+                "wolf should face the player, yaw " + wolf.getYRot() + ", head " + wolf.getYHeadRot());
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_wall_in_front")
+    public void summonWithAWallInFrontLandsElsewhere(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        BlockPos feet = player.blockPosition();
+        for (int dz = -6; dz <= 6; dz++) {
+            for (int dy = -1; dy <= 6; dy++) {
+                level.setBlockAndUpdate(feet.offset(2, dy, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        helper.assertTrue(wolf.getX() < feet.getX() + 2, "wolf should be on the player's side of the wall, x " + wolf.getX());
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_cliff")
+    public void summonAtACliffEdgePrefersGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        BlockPos feet = player.blockPosition();
+        // The floor ends 1 block in front of the player: a drop deeper than the search radius.
+        for (int dx = 1; dx <= 14; dx++) {
+            for (int dz = -14; dz <= 14; dz++) {
+                for (int dy = -1; dy >= -6; dy--) {
+                    level.setBlockAndUpdate(feet.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        BlockPos below = wolf.blockPosition().below();
+        helper.assertTrue(level.getBlockState(below).isFaceSturdy(level, below, net.minecraft.core.Direction.UP),
+                "wolf should stand on solid ground, at " + wolf.position());
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_in_the_air")
+    public void summonWithNoGroundAroundLandsInTheAir(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        BlockPos feet = player.blockPosition();
+        // The player is in the air (falling, say): no block within the search radius.
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = -1; dy >= -6; dy--) {
+                    level.setBlockAndUpdate(feet.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        BlockPos below = wolf.blockPosition().below();
+        helper.assertTrue(level.getBlockState(below).isAir(), "wolf should be in the air, at " + wolf.position());
         assertNear(helper, wolf, player, 4.5);
         removePlayer(player);
         helper.succeed();

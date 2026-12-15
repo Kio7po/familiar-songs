@@ -17,14 +17,16 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - After a same-dimension move, the entity's tracking is restarted (`ServerChunkCache#removeEntity` + `addEntity`). Vanilla spawns an entity on a client at the last position it sent for it, which is only updated while the entity is in entity-ticking range. An entity moved from a chunk loaded by our ticket (or any non-entity-ticking chunk) appeared at its old position on the client and stayed there: heard but not seen until reload (found in manual testing, v0.4.0). Restarting the tracking sends it from scratch at its new position. The unloaded-chunk game test checks the position vanilla would send.
 
 ### Spot search
-- Candidate blocks within a sphere of `searchRadius`, closest first.
+- Candidate blocks within a sphere of `searchRadius` around the player, ordered by distance to the preferred spot: 3 blocks in front of the player (at most `searchRadius`), at the height of their feet, along the horizontal direction they face; ties prefer the player's height. When the spots in front are not valid (a wall), the valid spot closest to that point is used, to the side or behind.
+- Spots on solid ground (the block below has a solid top face) come first, so that at a cliff edge the entity is not placed in the air in front of the player. Only when there is none within the radius is a spot in the air used (a player falling or flying). A spot over water counts as without ground.
 - A spot is valid when the entity's box:
   - does not collide with blocks;
   - does not overlap the player;
   - is **visible from the player**: no block with collision between the player's eyes and the center of the box.
 - Visibility uses collision shapes: glass blocks it; grass and flowers do not.
-- Optional solid ground below the spot (`requireSolidGround`, default off).
+- `requireSolidGround` (default off) makes solid ground mandatory: without it, there is no spot in the air.
 - Fluids, lava and whether the player is flying or swimming are not checked (spec §7.2).
+- The entity is turned to face the player (body and head): teleporting sets only its rotation.
 
 ### Leash
 - The leash is broken with vanilla's `dropLeash(…, dropItem = true)`. The mod never hardcodes the lead item, so mods that change what a leash drops keep working.
