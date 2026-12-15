@@ -125,7 +125,7 @@ public final class SummonMinigame {
         Optional<Component> name = LinkStore.get(server).find(player.getUUID(), melody)
                 .map(l -> LinkService.displayName(server, l.entity()));
         UUID playerId = player.getUUID();
-        boolean started = LinkService.summon(player, melody, result -> {
+        boolean started = LinkService.summon(player, melody, FamiliarEffects.SUMMON, result -> {
             // The summon can finish ticks later: look the player up again.
             ServerPlayer online = server.getPlayerList().getPlayer(playerId);
             if (online == null) {

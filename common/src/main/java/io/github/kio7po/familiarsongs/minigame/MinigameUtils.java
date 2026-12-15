@@ -57,7 +57,7 @@ final class MinigameUtils {
     }
 
     /** The note block note (0-24) with the same pitch, which gives the note particle the same colour. */
-    private static int noteBlockNote(Note note) {
+    static int noteBlockNote(Note note) {
         return Math.round(12 + 12 * (float) (Math.log(note.pitch()) / Math.log(2)));
     }
 

@@ -3,6 +3,7 @@ package io.github.kio7po.familiarsongs.link;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.notice.Notices;
 import io.github.kio7po.familiarsongs.summon.SummonCheck;
+import io.github.kio7po.familiarsongs.summon.SummonEffects;
 import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
@@ -106,12 +107,17 @@ public final class LinkService {
      * If the player no longer owns the entity, the summon fails and the link is removed (spec §13).
      */
     public static boolean summon(ServerPlayer player, Melody melody, Consumer<SummonResult> callback) {
+        return summon(player, melody, SummonEffects.NONE, callback);
+    }
+
+    /** Same as {@link #summon(ServerPlayer, Melody, Consumer)}, showing {@code effects} once the entity has moved. */
+    public static boolean summon(ServerPlayer player, Melody melody, SummonEffects effects, Consumer<SummonResult> callback) {
         Optional<Link> link = LinkStore.get(player.server).find(player.getUUID(), melody);
         if (link.isEmpty()) {
             return false;
         }
         SummonCheck ownership = entity -> isOwner(player, entity) ? Optional.empty() : Optional.of(SummonFailure.NOT_OWNER);
-        SummonService.summon(player, link.get().entity(), ownership, result -> {
+        SummonService.summon(player, link.get().entity(), ownership, effects, result -> {
             if (result.equals(SummonResult.failure(SummonFailure.NOT_OWNER))) {
                 unlink(player, melody);
             }

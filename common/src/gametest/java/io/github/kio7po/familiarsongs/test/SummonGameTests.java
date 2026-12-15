@@ -1,6 +1,8 @@
 package io.github.kio7po.familiarsongs.test;
 
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.summon.SummonCheck;
+import io.github.kio7po.familiarsongs.summon.SummonEffects;
 import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
@@ -8,6 +10,7 @@ import io.github.kio7po.familiarsongs.tracking.KnownLocation;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
 import io.github.kio7po.familiarsongs.tracking.EntityTracker;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -83,6 +86,45 @@ public final class SummonGameTests {
         helper.assertValueEqual(countWithUuid(level, wolf.getUUID()), 1, "entities with the wolf's UUID");
         helper.assertValueEqual(countLeads(level, wolf.getBoundingBox().inflate(2)), 1, "leads dropped at the summon spot");
         helper.assertValueEqual(countLeads(level, new AABB(fence).inflate(3)), 0, "leads dropped at the old position");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_effects")
+    public void summonEffectsShowOnlyWhenTheEntityMoves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(12, 0, 0));
+        wolf.tame(player);
+        AABB before = wolf.getBoundingBox();
+        AtomicReference<ServerLevel> departedLevel = new AtomicReference<>();
+        AtomicReference<AABB> departedBox = new AtomicReference<>();
+        AtomicReference<Entity> arrived = new AtomicReference<>();
+        SummonEffects effects = new SummonEffects() {
+            @Override
+            public void departed(ServerLevel from, AABB box) {
+                departedLevel.set(from);
+                departedBox.set(box);
+            }
+
+            @Override
+            public void arrived(Entity entity) {
+                arrived.set(entity);
+            }
+        };
+
+        AtomicReference<SummonResult> refused = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), entity -> Optional.of(SummonFailure.NOT_OWNER), effects, refused::set);
+        helper.assertValueEqual(refused.get(), SummonResult.failure(SummonFailure.NOT_OWNER), "refused summon result");
+        helper.assertTrue(departedBox.get() == null && arrived.get() == null, "a failed summon shows no effects");
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), SummonCheck.NONE, effects, result::set);
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        helper.assertTrue(departedLevel.get() == level, "departure shown in the old level");
+        helper.assertValueEqual(departedBox.get(), before, "departure shown at the old position");
+        helper.assertTrue(arrived.get() == wolf, "arrival shown on the moved wolf");
+        assertNear(helper, wolf, player, 4.5);
         removePlayer(player);
         helper.succeed();
     }

@@ -199,11 +199,15 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `ocarina_playing.json` (item model): used while the ocarina is played, through the `playing` property in `ocarina.json`'s overrides. Its display transforms set the ocarina's angle, position and size in third and first person.
 - `network.OcarinaEffectPayload` (server → client): the success or error animation, sent before `CloseOcarinaPayload`.
 - `client.OcarinaScreen`: the screen animations and the F1 toggle.
+- `summon.SummonEffects`: effects for a summon, given by the caller; `SummonService` calls them only once the entity has moved (departure: old level and bounding box; arrival: the moved entity). The debug commands pass none.
+- `minigame.FamiliarEffects`: the creature's particles (smoke puff, linking notes), sent by the server with `ServerLevel.sendParticles`.
+- `particle.FsParticles` and `client.FamiliarNoteParticle`: the `familiarsongs:familiar_note` particle type, with vanilla's note texture (`particles/familiar_note.json`).
 
 ### Loader hooks
 - NeoForge: the arm pose is a custom `HumanoidModel.ArmPose` (enum extension, `META-INF/enumextensions.json`) returned by `IClientItemExtensions.getArmPose`; first person uses `IClientItemExtensions.applyForgeHandTransform`. The `playing` property is registered with `ItemProperties.register`.
 - Fabric: mixins on `HumanoidModel.poseRightArm` / `poseLeftArm` (pose) and `ItemInHandRenderer.renderArmWithItem` (first person); the property is registered with `FabricModelPredicateProviderRegistry`.
 - Both loaders: a mixin skips `AnimationUtils.bobModelPart` in `HumanoidModel.setupAnim` while playing (the idle sway). NeoForge has no hook after the model setup, where vanilla adds the sway, so this is NeoForge's only mixin.
+- Particle type: registered like the items (NeoForge `RegisterEvent`, Fabric `Registry.register`); its provider with NeoForge's `RegisterParticleProvidersEvent` and Fabric's `ParticleFactoryRegistry`.
 
 ### Details
 - While an entity uses an item, vanilla only poses the arm that holds it; the hook poses both arms there, so crouching still lowers them as vanilla does.
@@ -213,14 +217,16 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - No arm swing: the ocarina's use and its sneak-click on a creature return `CONSUME` instead of `SUCCESS`. Vanilla swings the arm only for `SUCCESS`, on the client and in the server's broadcast. Opening the book returns `SUCCESS` on the client, so it swings.
 - During the summon cooldown vanilla does not call the item at all (on both sides), so there is no swing and nothing happens, as before.
 - Note particle: sent by the server (`ServerLevel.sendParticles`) half a block in front of the player's eyes. Note particles take their colour from a note block note (0–24); the notes' pitches match notes 8, 11, 15, 17 and 20.
+- Creature particles: the puff is vanilla's `POOF` (the smoke of a dying mob), 20 particles over the bounding box; a cross-dimension summon shows the departure in the old dimension. Vanilla's note particle lasts 6 ticks and rises fast, so the linking notes use their own particle: vanilla's note texture and colours, with the movement and lifetime (16 ticks) of vanilla's heart particle. They are placed like the taming hearts: a random point of the creature's box, 0.5 blocks higher.
 - The client opens the ocarina screen before it learns the player is using the item: the screen payload is sent before the server starts the use. With no screen open, vanilla stops the use as soon as the use key is released.
 
 ### Limitations
 - Refused links do not swing the arm (see SPEC §13, Effects): the client cannot know whether the entity is already linked or whether the limit is reached. Keeping the swing for the refusals the client can tell (wild mob, another player's pet) was possible, but not for all, so no refusal swings.
 - The ocarina sits just below the mouth: the arms cannot bend, and it rests on the hands.
+- A client without the mod cannot decode the familiar note particle; the mod's items already require it on the client.
 
 ### Not covered by automated tests
-- The pose, the particles and the screen animations (checked on screenshots, both loaders for the pose). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, and that clicking a creature to link returns `CONSUME`.
+- The pose, the particles and the screen animations (checked on screenshots: both loaders for the pose and the linking notes). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, that clicking a creature to link returns `CONSUME`, and that the summon effects are called with the old position and the moved entity, and not on a failed summon.
 - The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
 - The off-hand ocarina's pose (left-hand transforms mirror the right ones) and the animation timing at real speed were not seen.
 

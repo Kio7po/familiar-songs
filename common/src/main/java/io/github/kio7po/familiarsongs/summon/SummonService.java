@@ -25,6 +25,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -68,12 +69,18 @@ public final class SummonService {
         summon(player, target, SummonCheck.NONE, callback);
     }
 
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, SummonEffects, Consumer)} with no effects. */
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
+        summon(player, target, check, SummonEffects.NONE, callback);
+    }
+
     /**
      * Summons the entity with UUID {@code target} next to {@code player}.
-     * {@code check} runs on the loaded entity right before it is moved.
+     * {@code check} runs on the loaded entity right before it is moved; {@code effects} are shown once it has moved.
      * The callback is always called exactly once: immediately, or on a later tick if the entity's chunk must be loaded.
      */
-    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, SummonEffects effects,
+                              Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
             callback.accept(failure(SummonFailure.ALREADY_IN_PROGRESS));
             return;
@@ -86,7 +93,7 @@ public final class SummonService {
 
         Entity loaded = EntityTracker.findLoaded(server, target);
         if (loaded != null) {
-            done.accept(moveToPlayer(loaded, player, check));
+            done.accept(moveToPlayer(loaded, player, check, effects));
             return;
         }
         if (isHeldOutsideTheWorld(server, target)) {
@@ -111,7 +118,7 @@ public final class SummonService {
         ChunkPos chunk = new ChunkPos(location.pos());
         level.getChunkSource().addRegionTicket(TICKET, chunk, TICKET_DISTANCE, chunk);
         long deadline = Util.getMillis() + FsConfig.CHUNK_LOAD_TIMEOUT_SECONDS.get() * 1000L;
-        PENDING.add(new PendingSummon(player.getUUID(), target, check, level, chunk, deadline, done));
+        PENDING.add(new PendingSummon(player.getUUID(), target, check, effects, level, chunk, deadline, done));
     }
 
     /** Called at the end of each server tick: polls pending summons; finished ones release their ticket and report their result. */
@@ -134,7 +141,7 @@ public final class SummonService {
      * Moves a loaded entity to a free spot next to the player.
      * Only the entity travels: it leaves its vehicle and passengers behind, and its leash breaks.
      */
-    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check) {
+    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check, SummonEffects effects) {
         if (entity.isRemoved() || !entity.isAlive()) {
             return failure(SummonFailure.NOT_FOUND);
         }
@@ -163,6 +170,8 @@ public final class SummonService {
 
         Vec3 pos = spot.get();
         UUID uuid = entity.getUUID();
+        ServerLevel from = (ServerLevel) entity.level();
+        AABB box = entity.getBoundingBox();
         boolean moved = entity.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), entity.getYRot(), entity.getXRot());
         // A cross-dimension teleport replaces the Java object (same UUID), so look it up again.
         Entity arrived = targetLevel.getEntity(uuid);
@@ -177,6 +186,8 @@ public final class SummonService {
             restartTracking(targetLevel, arrived);
         }
         TrackedEntityStore.get(player.server).updateIfTracked(uuid, TrackedEntity.of(arrived));
+        effects.departed(from, box);
+        effects.arrived(arrived);
         return SummonResult.SUCCESS;
     }
 
@@ -240,6 +251,7 @@ public final class SummonService {
         private final UUID player;
         private final UUID target;
         private final SummonCheck check;
+        private final SummonEffects effects;
         private final ServerLevel level;
         private final ChunkPos chunk;
         /** Real-time deadline ({@link Util#getMillis()}), so it behaves the same with /tick sprint. */
@@ -247,11 +259,12 @@ public final class SummonService {
         private final Consumer<SummonResult> callback;
         private boolean ticketReleased;
 
-        PendingSummon(UUID player, UUID target, SummonCheck check, ServerLevel level, ChunkPos chunk, long deadline,
-                      Consumer<SummonResult> callback) {
+        PendingSummon(UUID player, UUID target, SummonCheck check, SummonEffects effects, ServerLevel level,
+                      ChunkPos chunk, long deadline, Consumer<SummonResult> callback) {
             this.player = player;
             this.target = target;
             this.check = check;
+            this.effects = effects;
             this.level = level;
             this.chunk = chunk;
             this.deadline = deadline;
@@ -266,7 +279,7 @@ public final class SummonService {
             }
             Entity entity = EntityTracker.findLoaded(server, target);
             if (entity != null) {
-                return Optional.of(moveToPlayer(entity, p, check));
+                return Optional.of(moveToPlayer(entity, p, check, effects));
             }
             if (level.areEntitiesLoaded(chunk.toLong())) {
                 // The chunk's entities are loaded and the entity is not among them.

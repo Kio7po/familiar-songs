@@ -6,6 +6,7 @@ import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
+import io.github.kio7po.familiarsongs.particle.FsParticles;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
 import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
@@ -40,7 +41,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * NeoForge entry point: registers the config (natively), items and payloads,
+ * NeoForge entry point: registers the config (natively), items, particle types and payloads,
  * and forwards NeoForge events to {@link ServerEvents}.
  */
 @Mod(FamiliarSongs.MOD_ID)
@@ -49,6 +50,7 @@ public final class FamiliarSongsNeoForge {
         container.registerConfig(ModConfig.Type.SERVER, FsConfig.SPEC);
 
         modBus.addListener((RegisterEvent e) -> e.register(Registries.ITEM, helper -> FsItems.register(helper::register)));
+        modBus.addListener((RegisterEvent e) -> e.register(Registries.PARTICLE_TYPE, helper -> FsParticles.register(helper::register)));
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 e.accept(FsItems.ocarina());

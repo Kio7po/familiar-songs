@@ -175,6 +175,9 @@ public final class LinkingMinigame {
                     session.name, oldOwner.orElse(Component.empty()));
             default -> failureMessage(player, result, session.name, session.first);
         };
+        if (result.isSuccess()) {
+            FamiliarEffects.linked(entity, session.first);
+        }
         MinigameUtils.sendEffect(player, result.isSuccess() ? OcarinaEffectPayload.Effect.SUCCESS : OcarinaEffectPayload.Effect.ERROR);
         MinigameUtils.closeScreen(player);
         player.displayClientMessage(message, true);
