@@ -51,6 +51,19 @@ public final class OcarinaPose {
         return used == arm;
     }
 
+    /**
+     * Whether the item (or, in first person, the bare arm) of this hand is hidden: while playing, only the hand with
+     * the ocarina is drawn, as vanilla does while a bow is drawn.
+     */
+    public static boolean hidesHand(LivingEntity entity, InteractionHand hand) {
+        return OcarinaItem.isPlaying(entity) && entity.getUsedItemHand() != hand;
+    }
+
+    /** Same as {@link #hidesHand(LivingEntity, InteractionHand)}, by arm (third person). */
+    public static boolean hidesArm(LivingEntity entity, HumanoidArm arm) {
+        return OcarinaItem.isPlaying(entity) && !isPlayingWith(entity, arm);
+    }
+
     /** The {@link #PLAYING_PROPERTY} value: whether this stack is the ocarina the entity is playing. */
     public static float playingProperty(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
         return entity != null && OcarinaItem.isPlaying(entity) && entity.getItemInHand(entity.getUsedItemHand()) == stack ? 1.0F : 0.0F;

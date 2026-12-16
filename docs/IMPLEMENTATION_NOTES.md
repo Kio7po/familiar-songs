@@ -207,12 +207,14 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `particle.FsParticles` and `client.FamiliarNoteParticle`: the `familiarsongs:familiar_note` particle type, with vanilla's note texture (`particles/familiar_note.json`).
 
 ### Loader hooks
-- NeoForge: the arm pose is a custom `HumanoidModel.ArmPose` (enum extension, `META-INF/enumextensions.json`) returned by `IClientItemExtensions.getArmPose`; first person uses `IClientItemExtensions.applyForgeHandTransform`. The `playing` property is registered with `ItemProperties.register`.
-- Fabric: mixins on `HumanoidModel.poseRightArm` / `poseLeftArm` (pose) and `ItemInHandRenderer.renderArmWithItem` (first person); the property is registered with `FabricModelPredicateProviderRegistry`.
-- Both loaders: a mixin skips `AnimationUtils.bobModelPart` in `HumanoidModel.setupAnim` while playing (the idle sway). NeoForge has no hook after the model setup, where vanilla adds the sway, so this is NeoForge's only mixin.
+- NeoForge: the arm pose is a custom `HumanoidModel.ArmPose` (enum extension, `META-INF/enumextensions.json`) returned by `IClientItemExtensions.getArmPose`; first person uses `IClientItemExtensions.applyForgeHandTransform`. The `playing` property is registered with `ItemProperties.register`. In first person, the other hand is hidden by cancelling its `RenderHandEvent`.
+- Fabric: mixins on `HumanoidModel.poseRightArm` / `poseLeftArm` (pose) and `ItemInHandRenderer.renderArmWithItem` (first person); the property is registered with `FabricModelPredicateProviderRegistry`. The same `renderArmWithItem` mixin skips the other hand in first person.
+- Both loaders: a mixin skips `AnimationUtils.bobModelPart` in `HumanoidModel.setupAnim` while playing (the idle sway); NeoForge has no hook after the model setup, where vanilla adds the sway.
+- Both loaders: a mixin on `ItemInHandLayer.renderArmWithItem` skips the item of the arm without the ocarina (third person). It applies to any entity drawn with that layer, only while it is playing.
 - Particle type: registered like the items (NeoForge `RegisterEvent`, Fabric `Registry.register`); its provider with NeoForge's `RegisterParticleProvidersEvent` and Fabric's `ParticleFactoryRegistry`.
 
 ### Details
+- In 1.21.1 vanilla hides the other hand in first person only while a bow or crossbow is drawn (`ItemInHandRenderer.evaluateWhichHandsToRender`); the ocarina does the same in first and third person.
 - While an entity uses an item, vanilla only poses the arm that holds it; the hook poses both arms there, so crouching still lowers them as vanilla does.
 - In 1.21.1 vanilla has no first-person transform for `TOOT_HORN` (the goat horn's animation), so with it the item was drawn at its raw position, too big and cut by the screen edge. This is why the pose is custom.
 - The third-person display transform was worked out numerically from vanilla's transform chain (body, arm, `ItemInHandLayer`, display transform) with the target angle and position, then checked on screenshots. The ocarina is placed so that none of its pixels are inside the arms or the head.

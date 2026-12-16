@@ -16,7 +16,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** First-person ocarina while playing: rendered with {@link OcarinaPose}'s transform instead of the vanilla one. */
+/**
+ * First person while playing: the ocarina is rendered with {@link OcarinaPose}'s transform instead of the vanilla one,
+ * and the other hand (its item or bare arm) is not rendered.
+ */
 @Mixin(ItemInHandRenderer.class)
 abstract class ItemInHandRendererMixin {
     @Shadow
@@ -27,7 +30,14 @@ abstract class ItemInHandRendererMixin {
     private void familiarsongs$renderOcarina(AbstractClientPlayer player, float partialTick, float pitch, InteractionHand hand,
             float swingProgress, ItemStack stack, float equipProgress, PoseStack poseStack, MultiBufferSource buffer,
             int light, CallbackInfo ci) {
-        if (player.isScoping() || !OcarinaPose.isPlayingWith(player, hand)) {
+        if (player.isScoping()) {
+            return;
+        }
+        if (OcarinaPose.hidesHand(player, hand)) {
+            ci.cancel();
+            return;
+        }
+        if (!OcarinaPose.isPlayingWith(player, hand)) {
             return;
         }
         HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
