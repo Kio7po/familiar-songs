@@ -107,17 +107,21 @@ public final class LinkService {
      * If the player no longer owns the entity, the summon fails and the link is removed (spec §13).
      */
     public static boolean summon(ServerPlayer player, Melody melody, Consumer<SummonResult> callback) {
-        return summon(player, melody, SummonEffects.NONE, callback);
+        return summon(player, melody, SummonEffects.NONE, p -> { }, callback);
     }
 
-    /** Same as {@link #summon(ServerPlayer, Melody, Consumer)}, showing {@code effects} once the entity has moved. */
-    public static boolean summon(ServerPlayer player, Melody melody, SummonEffects effects, Consumer<SummonResult> callback) {
+    /**
+     * Same as {@link #summon(ServerPlayer, Melody, Consumer)}, showing {@code effects} once the entity has moved and
+     * calling {@code waiting} while the entity's chunk loads (see {@link SummonService}).
+     */
+    public static boolean summon(ServerPlayer player, Melody melody, SummonEffects effects, Consumer<ServerPlayer> waiting,
+                                 Consumer<SummonResult> callback) {
         Optional<Link> link = LinkStore.get(player.server).find(player.getUUID(), melody);
         if (link.isEmpty()) {
             return false;
         }
         SummonCheck ownership = entity -> isOwner(player, entity) ? Optional.empty() : Optional.of(SummonFailure.NOT_OWNER);
-        SummonService.summon(player, link.get().entity(), ownership, effects, result -> {
+        SummonService.summon(player, link.get().entity(), ownership, effects, waiting, result -> {
             if (result.equals(SummonResult.failure(SummonFailure.NOT_OWNER))) {
                 unlink(player, melody);
             }

@@ -130,6 +130,54 @@ public final class SummonGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_waiting", timeoutTicks = 6000)
+    public void waitingHookRunsOnlyWhileTheSummonWaits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 6);
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(3, 0, 0));
+        wolf.tame(player);
+        AtomicInteger immediateCalls = new AtomicInteger();
+        AtomicReference<SummonResult> immediate = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), SummonCheck.NONE, SummonEffects.NONE,
+                p -> immediateCalls.incrementAndGet(), immediate::set);
+        helper.assertValueEqual(immediate.get(), SummonResult.SUCCESS, "loaded summon result");
+        SummonService.summon(player, UUID.randomUUID(), SummonCheck.NONE, SummonEffects.NONE,
+                p -> immediateCalls.incrementAndGet(), immediate::set);
+        helper.assertValueEqual(immediate.get(), SummonResult.failure(SummonFailure.UNKNOWN), "unknown summon result");
+        helper.assertValueEqual(immediateCalls.get(), 0, "waiting calls when the result is immediate");
+
+        // An entity last seen in a far chunk that is not loaded yet: the summon has to wait.
+        UUID fake = UUID.randomUUID();
+        TrackedEntityStore store = TrackedEntityStore.get(player.server);
+        store.put(fake, fakeEntry(Level.OVERWORLD, player.blockPosition().offset(8000, 0, -8000)));
+        AtomicInteger waitingCalls = new AtomicInteger();
+        AtomicReference<ServerPlayer> waitingPlayer = new AtomicReference<>();
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        AtomicInteger callsAtResult = new AtomicInteger(-1);
+        SummonService.summon(player, fake, SummonCheck.NONE, SummonEffects.NONE, p -> {
+            waitingCalls.incrementAndGet();
+            waitingPlayer.set(p);
+        }, r -> {
+            result.set(r);
+            callsAtResult.set(waitingCalls.get());
+        });
+        helper.assertTrue(result.get() == null, "Summon should be pending");
+        helper.assertValueEqual(waitingCalls.get(), 1, "waiting calls when the wait starts");
+        helper.assertTrue(waitingPlayer.get() == player, "waiting hook gets the summoning player");
+        AtomicInteger ticksAfterResult = new AtomicInteger();
+        helper.onEachTick(() -> {
+            if (result.get() != null) {
+                ticksAfterResult.incrementAndGet();
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ticksAfterResult.get() > SummonService.WAITING_INTERVAL_TICKS, "waiting past the result");
+            helper.assertValueEqual(waitingCalls.get(), callsAtResult.get(), "waiting calls after the result");
+            store.remove(fake);
+            removePlayer(player);
+        });
+    }
+
     @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_in_front")
     public void summonPrefersASpotInFrontOfThePlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

@@ -44,6 +44,8 @@ public final class SummonService {
     private static final int TICKET_DISTANCE = 1;
 
     private static final List<PendingSummon> PENDING = new ArrayList<>();
+    /** Ticks between two calls of a pending summon's {@code waiting} hook: a vanilla action-bar message stays fully visible for 40 ticks. */
+    public static final int WAITING_INTERVAL_TICKS = 40;
     /** Places other than the world where an entity can be stored; see {@link EntityHolderCheck}. */
     private static final List<EntityHolderCheck> HOLDER_CHECKS = new ArrayList<>(List.of(new ShoulderHolderCheck()));
     /** Entities with a summon in progress, to reject a second summon of the same entity. */
@@ -76,13 +78,21 @@ public final class SummonService {
         summon(player, target, check, SummonEffects.NONE, callback);
     }
 
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, SummonEffects, Consumer, Consumer)} with no waiting hook. */
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, SummonEffects effects,
+                              Consumer<SummonResult> callback) {
+        summon(player, target, check, effects, p -> { }, callback);
+    }
+
     /**
      * Summons the entity with UUID {@code target} next to {@code player}.
      * {@code check} runs on the loaded entity right before it is moved; {@code effects} are shown once it has moved.
      * The callback is always called exactly once: immediately, or on a later tick if the entity's chunk must be loaded.
+     * In the second case {@code waiting} is called with the player when the wait starts, then every
+     * {@link #WAITING_INTERVAL_TICKS} ticks until the summon finishes; it is never called when the result is immediate.
      */
     public static void summon(ServerPlayer player, UUID target, SummonCheck check, SummonEffects effects,
-                              Consumer<SummonResult> callback) {
+                              Consumer<ServerPlayer> waiting, Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
             callback.accept(failure(SummonFailure.ALREADY_IN_PROGRESS));
             return;
@@ -120,7 +130,8 @@ public final class SummonService {
         ChunkPos chunk = new ChunkPos(location.pos());
         level.getChunkSource().addRegionTicket(TICKET, chunk, TICKET_DISTANCE, chunk);
         long deadline = Util.getMillis() + FsConfig.CHUNK_LOAD_TIMEOUT_SECONDS.get() * 1000L;
-        PENDING.add(new PendingSummon(player.getUUID(), target, check, effects, level, chunk, deadline, done));
+        PENDING.add(new PendingSummon(player.getUUID(), target, check, effects, waiting, level, chunk, deadline, done));
+        waiting.accept(player);
     }
 
     /** Called at the end of each server tick: polls pending summons; finished ones release their ticket and report their result. */
@@ -272,19 +283,22 @@ public final class SummonService {
         private final UUID target;
         private final SummonCheck check;
         private final SummonEffects effects;
+        private final Consumer<ServerPlayer> waiting;
         private final ServerLevel level;
         private final ChunkPos chunk;
         /** Real-time deadline ({@link Util#getMillis()}), so it behaves the same with /tick sprint. */
         private final long deadline;
         private final Consumer<SummonResult> callback;
         private boolean ticketReleased;
+        private int waitedTicks;
 
-        PendingSummon(UUID player, UUID target, SummonCheck check, SummonEffects effects, ServerLevel level,
-                      ChunkPos chunk, long deadline, Consumer<SummonResult> callback) {
+        PendingSummon(UUID player, UUID target, SummonCheck check, SummonEffects effects, Consumer<ServerPlayer> waiting,
+                      ServerLevel level, ChunkPos chunk, long deadline, Consumer<SummonResult> callback) {
             this.player = player;
             this.target = target;
             this.check = check;
             this.effects = effects;
+            this.waiting = waiting;
             this.level = level;
             this.chunk = chunk;
             this.deadline = deadline;
@@ -307,6 +321,9 @@ public final class SummonService {
             }
             if (Util.getMillis() >= deadline) {
                 return Optional.of(failure(SummonFailure.TIMEOUT));
+            }
+            if (++waitedTicks % WAITING_INTERVAL_TICKS == 0) {
+                waiting.accept(p);
             }
             return Optional.empty();
         }
