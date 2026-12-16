@@ -222,16 +222,19 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Note particle: sent by the server (`ServerLevel.sendParticles`) half a block in front of the player's eyes. Note particles take their colour from a note block note (0–24); the notes' pitches match notes 8, 11, 15, 17 and 20.
 - Creature particles: the puff is vanilla's `POOF` (the smoke of a dying mob), 20 particles over the bounding box; a cross-dimension summon shows the departure in the old dimension. Vanilla's note particle lasts 6 ticks and rises fast, so the linking notes use their own particle: vanilla's note texture and colours, with the movement and lifetime (16 ticks) of vanilla's heart particle. They are placed like the taming hearts: a random point of the creature's box, 0.5 blocks higher.
 - The client opens the ocarina screen before it learns the player is using the item: the screen payload is sent before the server starts the use. With no screen open, vanilla stops the use as soon as the use key is released.
+- Whether an entity is playing is read from the hand in use, not from vanilla's item in use: a client that starts tracking a player who is already playing receives the "using an item" flag before the held items, and vanilla then keeps an empty item in use on that client. Such a player was shown without the pose (found on screenshots).
+- Left hand: vanilla mirrors a display transform's position and rotation for the left hand, but not the sprite, so an asymmetric item is not drawn as a mirror image; the ocarina left the mouth when played in the off hand or by a left-handed player (found on screenshots). The left-hand transforms of `ocarina_playing.json` add a half turn of the item (third person [89, -25, 76], first person [180, 0, -140], worked out numerically), which makes them the mirror of the right-hand ones. In first person the off-hand ocarina looks the same as the main-hand one.
 
 ### Limitations
 - Refused links do not swing the arm (see SPEC §13, Effects): the client cannot know whether the entity is already linked or whether the limit is reached. Keeping the swing for the refusals the client can tell (wild mob, another player's pet) was possible, but not for all, so no refusal swings.
 - The ocarina sits just below the mouth: the arms cannot bend, and it rests on the hands.
 - A client without the mod cannot decode the familiar note particle; the mod's items already require it on the client.
+- Other mods that change how held items or arms are drawn may conflict with the pose: on Fabric the first-person hook replaces vanilla's drawing of the held item while playing, and on both loaders the arms are posed by the mod. Not tested with such mods.
 
 ### Not covered by automated tests
 - The pose, the particles and the screen animations (checked on screenshots: both loaders for the pose and the linking notes). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, that clicking a creature to link returns `CONSUME`, and that the summon effects are called with the old position and the moved entity, and not on a failed summon.
 - The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
-- The off-hand ocarina's pose (left-hand transforms mirror the right ones) and the animation timing at real speed were not seen.
+- Checked on screenshots, NeoForge only: the pose with slim and wide arms, with a chestplate, in a boat, in the off hand, for a left-handed player, and for a player who comes into view while playing. Not seen: the pose while gliding with an elytra, and the animation timing at real speed.
 
 ## Multi-loader (v0.3.0)
 

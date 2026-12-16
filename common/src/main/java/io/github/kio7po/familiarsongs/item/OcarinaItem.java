@@ -29,9 +29,13 @@ public class OcarinaItem extends Item {
         super(properties);
     }
 
-    /** Whether the entity is playing the ocarina in a minigame. Every client knows it: vanilla syncs the item in use. */
+    /**
+     * Whether the entity is playing the ocarina in a minigame. Every client knows it: vanilla syncs the hand in use.
+     * The item is read from that hand, not from {@link LivingEntity#getUseItem()}: a client that starts tracking a
+     * player who is already playing receives the hand in use before the held items, and keeps an empty use item.
+     */
     public static boolean isPlaying(LivingEntity entity) {
-        return entity.isUsingItem() && entity.getUseItem().getItem() instanceof OcarinaItem;
+        return entity.isUsingItem() && entity.getItemInHand(entity.getUsedItemHand()).getItem() instanceof OcarinaItem;
     }
 
     @Override
