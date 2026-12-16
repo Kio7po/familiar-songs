@@ -27,6 +27,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - `requireSolidGround` (default off) makes solid ground mandatory: without it, there is no spot in the air.
 - Fluids, lava and whether the player is flying or swimming are not checked (spec §7.2).
 - The entity is turned to face the player (body and head): teleporting sets only its rotation.
+- Side effect, not intended: any spot on solid ground within the radius comes before a spot in the air, so a player falling or flying close to the ground gets the entity on the ground below instead of next to them. It is a consequence of preferring ground, accepted for now, not a goal; ideally the entity would arrive next to such a player.
 
 ### Leash
 - The leash is broken with vanilla's `dropLeash(…, dropItem = true)`. The mod never hardcodes the lead item, so mods that change what a leash drops keep working.
