@@ -11,7 +11,8 @@
       "io.github.kio7po.familiarsongs.test.MinigameGameTests",
       "io.github.kio7po.familiarsongs.test.LinkingGameTests",
       "io.github.kio7po.familiarsongs.test.BookGameTests",
-      "io.github.kio7po.familiarsongs.test.RecipeGameTests"
+      "io.github.kio7po.familiarsongs.test.RecipeGameTests",
+      "io.github.kio7po.familiarsongs.test.EffectsGameTests"
     ]
   },
   "depends": {

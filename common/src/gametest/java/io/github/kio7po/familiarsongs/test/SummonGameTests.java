@@ -1,6 +1,8 @@
 package io.github.kio7po.familiarsongs.test;
 
 import io.github.kio7po.familiarsongs.config.FsConfig;
+import io.github.kio7po.familiarsongs.summon.SummonCheck;
+import io.github.kio7po.familiarsongs.summon.SummonEffects;
 import io.github.kio7po.familiarsongs.summon.SummonFailure;
 import io.github.kio7po.familiarsongs.summon.SummonResult;
 import io.github.kio7po.familiarsongs.summon.SummonService;
@@ -8,6 +10,7 @@ import io.github.kio7po.familiarsongs.tracking.KnownLocation;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntity;
 import io.github.kio7po.familiarsongs.tracking.TrackedEntityStore;
 import io.github.kio7po.familiarsongs.tracking.EntityTracker;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -23,6 +26,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Chicken;
@@ -83,6 +87,195 @@ public final class SummonGameTests {
         helper.assertValueEqual(countWithUuid(level, wolf.getUUID()), 1, "entities with the wolf's UUID");
         helper.assertValueEqual(countLeads(level, wolf.getBoundingBox().inflate(2)), 1, "leads dropped at the summon spot");
         helper.assertValueEqual(countLeads(level, new AABB(fence).inflate(3)), 0, "leads dropped at the old position");
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_effects")
+    public void summonEffectsShowOnlyWhenTheEntityMoves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(12, 0, 0));
+        wolf.tame(player);
+        AABB before = wolf.getBoundingBox();
+        AtomicReference<ServerLevel> departedLevel = new AtomicReference<>();
+        AtomicReference<AABB> departedBox = new AtomicReference<>();
+        AtomicReference<Entity> arrived = new AtomicReference<>();
+        SummonEffects effects = new SummonEffects() {
+            @Override
+            public void departed(ServerLevel from, AABB box) {
+                departedLevel.set(from);
+                departedBox.set(box);
+            }
+
+            @Override
+            public void arrived(Entity entity) {
+                arrived.set(entity);
+            }
+        };
+
+        AtomicReference<SummonResult> refused = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), entity -> Optional.of(SummonFailure.NOT_OWNER), effects, refused::set);
+        helper.assertValueEqual(refused.get(), SummonResult.failure(SummonFailure.NOT_OWNER), "refused summon result");
+        helper.assertTrue(departedBox.get() == null && arrived.get() == null, "a failed summon shows no effects");
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), SummonCheck.NONE, effects, result::set);
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        helper.assertTrue(departedLevel.get() == level, "departure shown in the old level");
+        helper.assertValueEqual(departedBox.get(), before, "departure shown at the old position");
+        helper.assertTrue(arrived.get() == wolf, "arrival shown on the moved wolf");
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_waiting", timeoutTicks = 6000)
+    public void waitingHookRunsOnlyWhileTheSummonWaits(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 6);
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(3, 0, 0));
+        wolf.tame(player);
+        AtomicInteger immediateCalls = new AtomicInteger();
+        AtomicReference<SummonResult> immediate = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), SummonCheck.NONE, SummonEffects.NONE,
+                p -> immediateCalls.incrementAndGet(), immediate::set);
+        helper.assertValueEqual(immediate.get(), SummonResult.SUCCESS, "loaded summon result");
+        SummonService.summon(player, UUID.randomUUID(), SummonCheck.NONE, SummonEffects.NONE,
+                p -> immediateCalls.incrementAndGet(), immediate::set);
+        helper.assertValueEqual(immediate.get(), SummonResult.failure(SummonFailure.UNKNOWN), "unknown summon result");
+        helper.assertValueEqual(immediateCalls.get(), 0, "waiting calls when the result is immediate");
+
+        // An entity last seen in a far chunk that is not loaded yet: the summon has to wait.
+        UUID fake = UUID.randomUUID();
+        TrackedEntityStore store = TrackedEntityStore.get(player.server);
+        store.put(fake, fakeEntry(Level.OVERWORLD, player.blockPosition().offset(8000, 0, -8000)));
+        AtomicInteger waitingCalls = new AtomicInteger();
+        AtomicReference<ServerPlayer> waitingPlayer = new AtomicReference<>();
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        AtomicInteger callsAtResult = new AtomicInteger(-1);
+        SummonService.summon(player, fake, SummonCheck.NONE, SummonEffects.NONE, p -> {
+            waitingCalls.incrementAndGet();
+            waitingPlayer.set(p);
+        }, r -> {
+            result.set(r);
+            callsAtResult.set(waitingCalls.get());
+        });
+        helper.assertTrue(result.get() == null, "Summon should be pending");
+        helper.assertValueEqual(waitingCalls.get(), 1, "waiting calls when the wait starts");
+        helper.assertTrue(waitingPlayer.get() == player, "waiting hook gets the summoning player");
+        AtomicInteger ticksAfterResult = new AtomicInteger();
+        helper.onEachTick(() -> {
+            if (result.get() != null) {
+                ticksAfterResult.incrementAndGet();
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ticksAfterResult.get() > SummonService.WAITING_INTERVAL_TICKS, "waiting past the result");
+            helper.assertValueEqual(waitingCalls.get(), callsAtResult.get(), "waiting calls after the result");
+            store.remove(fake);
+            removePlayer(player);
+        });
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_in_front")
+    public void summonPrefersASpotInFrontOfThePlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        Vec3 offset = wolf.position().subtract(player.position());
+        helper.assertTrue(Math.abs(offset.x - 3) <= 0.5 && Math.abs(offset.z) <= 0.5 && Math.abs(offset.y) < 0.01,
+                "wolf should be 3 blocks in front of the player, offset " + offset);
+        // From the wolf, the player is towards -x: yaw 90.
+        helper.assertTrue(Math.abs(Mth.wrapDegrees(wolf.getYRot() - 90)) < 1 && Math.abs(Mth.wrapDegrees(wolf.getYHeadRot() - 90)) < 1,
+                "wolf should face the player, yaw " + wolf.getYRot() + ", head " + wolf.getYHeadRot());
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_wall_in_front")
+    public void summonWithAWallInFrontLandsElsewhere(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        BlockPos feet = player.blockPosition();
+        for (int dz = -6; dz <= 6; dz++) {
+            for (int dy = -1; dy <= 6; dy++) {
+                level.setBlockAndUpdate(feet.offset(2, dy, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        helper.assertTrue(wolf.getX() < feet.getX() + 2, "wolf should be on the player's side of the wall, x " + wolf.getX());
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_cliff")
+    public void summonAtACliffEdgePrefersGround(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        player.setYRot(-90.0F); // facing +x
+        BlockPos feet = player.blockPosition();
+        // The floor ends 1 block in front of the player: a drop deeper than the search radius.
+        for (int dx = 1; dx <= 14; dx++) {
+            for (int dz = -14; dz <= 14; dz++) {
+                for (int dy = -1; dy >= -6; dy--) {
+                    level.setBlockAndUpdate(feet.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        BlockPos below = wolf.blockPosition().below();
+        helper.assertTrue(level.getBlockState(below).isFaceSturdy(level, below, net.minecraft.core.Direction.UP),
+                "wolf should stand on solid ground, at " + wolf.position());
+        assertNear(helper, wolf, player, 4.5);
+        removePlayer(player);
+        helper.succeed();
+    }
+
+    @GameTest(template = TestSupport.EMPTY_STRUCTURE, batch = "fs_in_the_air")
+    public void summonWithNoGroundAroundLandsInTheAir(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = arena(helper, 14);
+        BlockPos feet = player.blockPosition();
+        // The player is in the air (falling, say): no block within the search radius.
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                for (int dy = -1; dy >= -6; dy--) {
+                    level.setBlockAndUpdate(feet.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        Wolf wolf = spawn(level, EntityType.WOLF, player.position().add(-10, 0, 0));
+        wolf.tame(player);
+
+        AtomicReference<SummonResult> result = new AtomicReference<>();
+        SummonService.summon(player, wolf.getUUID(), result::set);
+
+        helper.assertValueEqual(result.get(), SummonResult.SUCCESS, "summon result");
+        BlockPos below = wolf.blockPosition().below();
+        helper.assertTrue(level.getBlockState(below).isAir(), "wolf should be in the air, at " + wolf.position());
+        assertNear(helper, wolf, player, 4.5);
         removePlayer(player);
         helper.succeed();
     }

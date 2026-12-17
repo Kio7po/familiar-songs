@@ -7,6 +7,7 @@
   "familiarsongs.summon.cannot_summon": "%s cannot be summoned.",
   "familiarsongs.summon.in_progress": "%s is already being summoned.",
   "familiarsongs.summon.timeout": "%s could not be reached in time.",
+  "familiarsongs.summon.waiting": "Summoning %s…",
   "familiarsongs.summon.cancelled": "The summon of %s was cancelled.",
   "familiarsongs.command.track.ok": "Now tracking %s (%s).",
   "familiarsongs.command.track.player": "Players cannot be tracked.",

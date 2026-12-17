@@ -79,7 +79,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - After each note, wait a **short delay** (configurable) before trying to match/summon. This lets a longer melody B be played even if a shorter old melody A is a prefix of B, as long as the player does not pause between notes.
 - A note sequence that matches no melody does not summon anything.
 - When the sequence reaches the longest stored melody length (or the default length, if it is longer) without a match: **error sound** and the minigame closes.
-- Correct melody: the entity is summoned next to the player.
+- Correct melody: the entity is summoned next to the player, preferably about 3 blocks in front of them (where they are looking) and on solid ground, and turned to face them. Without solid ground nearby (a player falling or flying), it is summoned in the air.
 
 ### 7.1 Melody length changes
 - If the default length changes in the config, old melodies are kept and stay playable.
@@ -138,6 +138,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
   4. Linking minigame.
   5. Music sheet book.
   6. Recipes and final assets.
+  7. Effects: showing that a player is playing the ocarina (pose, note particles, ocarina screen animations).
 - Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
 
 ---
@@ -187,6 +188,16 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - Removing a link: a **trash icon** (tooltip "Remove link"), then a confirmation screen.
 - No links: a single page saying how to link a pet.
 - Sneak + right-click with no target entity opens the book, also on a block (vanilla gives the item priority while sneaking).
+
+### Effects
+- **Playing pose**: while a minigame lasts, the player uses the ocarina (vanilla item use, seen by every client). Third person: both arms raised to the mouth, following the head's pitch and yaw, without vanilla's idle sway (as with the spyglass). The ocarina rests on the hands, level, with its mouthpiece at the mouth and its body towards the player's left, angled forward; it sits just below the mouth, since Minecraft arms cannot bend. First person: the ocarina alone, centred, its mouthpiece below the crosshair; it is partly cut by the bottom of the screen. No arms are drawn in first person. Only the ocarina is drawn while playing: the item in the other hand, and in first person the bare arm, are hidden, as vanilla does while a bow is drawn.
+- **No arm swing** when a minigame starts (right-click, or sneak + right-click on a creature): the player goes straight into the pose. Opening the music sheet book keeps vanilla's swing. Refused links (already linked, wild, not the player's pet, link limit reached) do not swing either: the client decides on the swing when the player clicks, before the server answers, and it cannot know whether the entity is linked or whether the limit is reached.
+- **Note particles**: each played note shows a vanilla note particle in front of the player's face, seen by the player and by nearby players. Its colour is the note block colour of the same pitch.
+- **Linked creature**: when a link is confirmed, notes rise above the creature, one per note of its melody, in the melody's colours; they appear and move like vanilla's taming hearts. When it is summoned, a puff of smoke shows where it left and where it arrives. Seen by every player nearby. Failed summons and the debug commands show nothing.
+- **Summon wait**: when the creature's chunk has to be loaded first, the action bar shows "Summoning <name>…" until the result replaces it. A summon that finishes at once shows only the result.
+- **Ocarina screen animations**: each played note pops and leaves a ripple. At the definitive end of a correct melody (a summon whose melody matched, even if the summon then fails; a confirmed link; not after the first linking play), the notes beat inwards and flash white (a quick shrink while turning white, then back to their size and colour). Errors shake the staff: a wrong summon melody, a linking mismatch, a failed link, a linking cancelled because the entity is out of reach. The screen stays open until the animation ends.
+- **F1** on the ocarina screen hides it (staff and background blur) and shows it again; notes keep playing while it is hidden.
+- Future idea: a small motion of the arms or the ocarina on each note, seen by other players.
 
 ### Entities
 - Linkable = any entity implementing vanilla `OwnableEntity` whose owner UUID equals the player. Entities without an owner (trap skeleton horses, foxes, allays, ownerless camels…) are excluded. This also covers modded pets.

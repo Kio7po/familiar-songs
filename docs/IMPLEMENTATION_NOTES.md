@@ -13,18 +13,22 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - A temporary chunk ticket is added at the last known chunk. The summon completes on a later tick, when the entity appears. The ticket is always released.
 - `NOT_FOUND`: the chunk's entities loaded and the entity is not among them.
 - `TIMEOUT`: the chunk did not load in time (`chunkLoadTimeoutSeconds`, default 10 s).
+- The caller can pass a waiting hook: it is called with the player when the wait starts, then every 40 ticks until the result, and never when the result is immediate. The debug commands pass none.
 - The timeout is measured in **real time, not ticks**. With `/tick sprint` (and on the game test server) ticks run much faster than 50 ms, and a tick-based timeout expired before the chunk could load.
 - After a same-dimension move, the entity's tracking is restarted (`ServerChunkCache#removeEntity` + `addEntity`). Vanilla spawns an entity on a client at the last position it sent for it, which is only updated while the entity is in entity-ticking range. An entity moved from a chunk loaded by our ticket (or any non-entity-ticking chunk) appeared at its old position on the client and stayed there: heard but not seen until reload (found in manual testing, v0.4.0). Restarting the tracking sends it from scratch at its new position. The unloaded-chunk game test checks the position vanilla would send.
 
 ### Spot search
-- Candidate blocks within a sphere of `searchRadius`, closest first.
+- Candidate blocks within a sphere of `searchRadius` around the player, ordered by distance to the preferred spot: 3 blocks in front of the player (at most `searchRadius`), at the height of their feet, along the horizontal direction they face; ties prefer the player's height. When the spots in front are not valid (a wall), the valid spot closest to that point is used, to the side or behind.
+- Spots on solid ground (the block below has a solid top face) come first, so that at a cliff edge the entity is not placed in the air in front of the player. Only when there is none within the radius is a spot in the air used (a player falling or flying). A spot over water counts as without ground.
 - A spot is valid when the entity's box:
   - does not collide with blocks;
   - does not overlap the player;
   - is **visible from the player**: no block with collision between the player's eyes and the center of the box.
 - Visibility uses collision shapes: glass blocks it; grass and flowers do not.
-- Optional solid ground below the spot (`requireSolidGround`, default off).
+- `requireSolidGround` (default off) makes solid ground mandatory: without it, there is no spot in the air.
 - Fluids, lava and whether the player is flying or swimming are not checked (spec §7.2).
+- The entity is turned to face the player (body and head): teleporting sets only its rotation.
+- Side effect, not intended: any spot on solid ground within the radius comes before a spot in the air, so a player falling or flying close to the ground gets the entity on the ground below instead of next to them. It is a consequence of preferring ground, accepted for now, not a goal; ideally the entity would arrive next to such a player.
 
 ### Leash
 - The leash is broken with vanilla's `dropLeash(…, dropItem = true)`. The mod never hardcodes the lead item, so mods that change what a leash drops keep working.
@@ -104,7 +108,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Details
 - Summon: cooldown (vanilla item cooldown) is applied when a summon starts, not on `FAIL` or timeout. The result goes to the action bar, with the success jingle, or the error jingle on any failure (no room, not found, …).
 - Inactivity timeout: the screen just closes, no sound.
-- Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame while a note key is still held, the screen closes only once the keys are released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing).
+- Screen: a five-line staff, one line per note (D5 bottom, D6 top), with each line labelled with its key; the last 16 notes are shown (may later depend on the configured melody length). It does not pause the game, so in singleplayer the delay and the summon go on. Key repeat is ignored (holding a key plays the note once); a note key bound to a mouse button works too. When the server ends the minigame, the screen closes after its animation (increment 7), once the note keys held at that moment have been released: closing a screen marks every held key as pressed in the game (`KeyMapping.setAll()`, not on macOS), so a held Space made the player jump (found in manual testing). A key released after the end and pressed again (to walk right after the animation) does not keep the screen open, and the game then gets it as held.
 - Jingles: error = bass notes at pitch 0.707 then 0.5 (4 ticks apart); success = chime at 1.0, 1.26, 1.498 (a major triad, 3 ticks apart).
 - Sneak + right-click with no target did nothing yet (the book came in increment 5).
 - `NetworkHelper.sendToPlayer` drops a payload the client cannot receive (a client without the mod, or a game test's mock player). NeoForge refuses to send to such a connection; Fabric does not check. Dropping on both keeps them the same.
@@ -190,6 +194,52 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Ocarina screen sprites in `textures/gui/sprites/ocarina/`: `note_button` (11×11, grey), one symbol per note `note_<note>` (11×11) and `clef` (12×29, drawn at twice its size). The button is tinted with the note's colour (`client.NoteColors`) so that its face gets that colour; the symbol is drawn on top without tint. Guide notes and finished attempts are drawn at half opacity, since a sprite cannot be lightened like a plain colour.
 - Mod icon: `assets/familiarsongs/icon.png`, the ocarina texture with 2 transparent pixels of padding on each side (20×20), scaled to 160×160 without smoothing, used by both loaders. A rendered alternative (the ocarina in 3D over a music-note background, made with Claude) is kept as `tools/icon/icon-rendered.png`, with the tools that made it.
 - Hand-made textures: ocarina, unfired ocarina, note button and symbols, clef, the book's trash icons.
+
+## Increment 7 — effects
+
+### Modules
+- `item.OcarinaItem`: the server makes the player use the ocarina while a minigame lasts (`MinigameUtils.startPlaying` / `stopPlaying`); `OcarinaItem.isPlaying` tells whether an entity is playing. Use duration 72000 ticks (longer than any minigame: the server stops the use when the minigame ends). The use animation is `NONE`: the pose is custom, and without its hooks vanilla holds the item as usual.
+- `client.OcarinaPose`: the pose, in vanilla code only; each loader calls it from its own hooks. Arm angles, the first-person position, and the `familiarsongs:playing` item property.
+- `ocarina_playing.json` (item model): used while the ocarina is played, through the `playing` property in `ocarina.json`'s overrides. Its display transforms set the ocarina's angle, position and size in third and first person.
+- `network.OcarinaEffectPayload` (server → client): the success or error animation, sent before `CloseOcarinaPayload`.
+- `client.OcarinaScreen`: the screen animations and the F1 toggle.
+- `summon.SummonEffects`: effects for a summon, given by the caller; `SummonService` calls them only once the entity has moved (departure: old level and bounding box; arrival: the moved entity). The debug commands pass none.
+- `minigame.FamiliarEffects`: the creature's particles (smoke puff, linking notes), sent by the server with `ServerLevel.sendParticles`.
+- `particle.FsParticles` and `client.FamiliarNoteParticle`: the `familiarsongs:familiar_note` particle type, with vanilla's note texture (`particles/familiar_note.json`).
+
+### Loader hooks
+- NeoForge: the arm pose is a custom `HumanoidModel.ArmPose` (enum extension, `META-INF/enumextensions.json`) returned by `IClientItemExtensions.getArmPose`; first person uses `IClientItemExtensions.applyForgeHandTransform`. The `playing` property is registered with `ItemProperties.register`. In first person, the other hand is hidden by cancelling its `RenderHandEvent`.
+- Fabric: mixins on `HumanoidModel.poseRightArm` / `poseLeftArm` (pose) and `ItemInHandRenderer.renderArmWithItem` (first person); the property is registered with `FabricModelPredicateProviderRegistry`. The same `renderArmWithItem` mixin skips the other hand in first person.
+- Both loaders: a mixin skips `AnimationUtils.bobModelPart` in `HumanoidModel.setupAnim` while playing (the idle sway); NeoForge has no hook after the model setup, where vanilla adds the sway.
+- Both loaders: a mixin on `ItemInHandLayer.renderArmWithItem` skips the item of the arm without the ocarina (third person). It applies to any entity drawn with that layer, only while it is playing.
+- Particle type: registered like the items (NeoForge `RegisterEvent`, Fabric `Registry.register`); its provider with NeoForge's `RegisterParticleProvidersEvent` and Fabric's `ParticleFactoryRegistry`.
+
+### Details
+- In 1.21.1 vanilla hides the other hand in first person only while a bow or crossbow is drawn (`ItemInHandRenderer.evaluateWhichHandsToRender`); the ocarina does the same in first and third person.
+- While an entity uses an item, vanilla only poses the arm that holds it; the hook poses both arms there, so crouching still lowers them as vanilla does.
+- In 1.21.1 vanilla has no first-person transform for `TOOT_HORN` (the goat horn's animation), so with it the item was drawn at its raw position, too big and cut by the screen edge. This is why the pose is custom.
+- The third-person display transform was worked out numerically from vanilla's transform chain (body, arm, `ItemInHandLayer`, display transform) with the target angle and position, then checked on screenshots. The ocarina is placed so that none of its pixels are inside the arms or the head.
+- First person: the hand projection always uses a 70° field of view, whatever the player's setting, so the ocarina's position on screen is the same for everyone.
+- No arm swing: the ocarina's use and its sneak-click on a creature return `CONSUME` instead of `SUCCESS`. Vanilla swings the arm only for `SUCCESS`, on the client and in the server's broadcast. Opening the book returns `SUCCESS` on the client, so it swings.
+- During the summon cooldown vanilla does not call the item at all (on both sides), so there is no swing and nothing happens, as before.
+- Note particle: sent by the server (`ServerLevel.sendParticles`) half a block in front of the player's eyes. Note particles take their colour from a note block note (0–24); the notes' pitches match notes 8, 11, 15, 17 and 20.
+- Creature particles: the puff is vanilla's `POOF` (the smoke of a dying mob), 20 particles over the bounding box; a cross-dimension summon shows the departure in the old dimension. Vanilla's note particle lasts 6 ticks and rises fast, so the linking notes use their own particle: vanilla's note texture and colours, with the movement and lifetime (16 ticks) of vanilla's heart particle. They are placed like the taming hearts: a random point of the creature's box, 0.5 blocks higher.
+- Summon wait: the summon minigame shows its message through `SummonService`'s waiting hook. A vanilla action-bar message lasts 60 ticks and fades out during the last 20 (`Gui`), so the hook repeats it every 40 ticks and it stays fully visible.
+- The client opens the ocarina screen before it learns the player is using the item: the screen payload is sent before the server starts the use. With no screen open, vanilla stops the use as soon as the use key is released.
+- Whether an entity is playing is read from the hand in use, not from vanilla's item in use: a client that starts tracking a player who is already playing receives the "using an item" flag before the held items, and vanilla then keeps an empty item in use on that client. Such a player was shown without the pose (found on screenshots).
+- Left hand: vanilla mirrors a display transform's position and rotation for the left hand, but not the sprite, so an asymmetric item is not drawn as a mirror image; the ocarina left the mouth when played in the off hand or by a left-handed player (found on screenshots). The left-hand transforms of `ocarina_playing.json` add a half turn of the item (third person [89, -25, 76], first person [180, 0, -140], worked out numerically), which makes them the mirror of the right-hand ones. In first person the off-hand ocarina looks the same as the main-hand one.
+
+### Limitations
+- Refused links do not swing the arm (see SPEC §13, Effects): the client cannot know whether the entity is already linked or whether the limit is reached. Keeping the swing for the refusals the client can tell (wild mob, another player's pet) was possible, but not for all, so no refusal swings.
+- The ocarina sits just below the mouth: the arms cannot bend, and it rests on the hands.
+- A client without the mod cannot decode the familiar note particle; the mod's items already require it on the client.
+- Other mods that change how held items or arms are drawn may conflict with the pose: on Fabric the first-person hook replaces vanilla's drawing of the held item while playing, and on both loaders the arms are posed by the mod. Not tested with such mods.
+
+### Not covered by automated tests
+- The pose, the particles and the screen animations (checked on screenshots: both loaders for the pose and the linking notes). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, that clicking a creature to link returns `CONSUME`, and that the summon effects are called with the old position and the moved entity, and not on a failed summon.
+- The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
+- Checked on screenshots, NeoForge only: the pose with slim and wide arms, with a chestplate, in a boat, in the off hand, for a left-handed player, and for a player who comes into view while playing. Not seen: the pose while gliding with an elytra, and the animation timing at real speed.
+- The summon wait message: the tests check when the waiting hook is called (not for an immediate result, once when the wait starts, not after the result), but not its 40-tick repetition, which depends on how long the chunk takes to load, nor the message on screen.
 
 ## Multi-loader (v0.3.0)
 

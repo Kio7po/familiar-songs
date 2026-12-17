@@ -6,9 +6,11 @@ import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
+import io.github.kio7po.familiarsongs.particle.FsParticles;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
 import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenBookPayload;
@@ -39,7 +41,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * NeoForge entry point: registers the config (natively), items and payloads,
+ * NeoForge entry point: registers the config (natively), items, particle types and payloads,
  * and forwards NeoForge events to {@link ServerEvents}.
  */
 @Mod(FamiliarSongs.MOD_ID)
@@ -48,6 +50,7 @@ public final class FamiliarSongsNeoForge {
         container.registerConfig(ModConfig.Type.SERVER, FsConfig.SPEC);
 
         modBus.addListener((RegisterEvent e) -> e.register(Registries.ITEM, helper -> FsItems.register(helper::register)));
+        modBus.addListener((RegisterEvent e) -> e.register(Registries.PARTICLE_TYPE, helper -> FsParticles.register(helper::register)));
         modBus.addListener((BuildCreativeModeTabContentsEvent e) -> {
             if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
                 e.accept(FsItems.ocarina());
@@ -109,6 +112,7 @@ public final class FamiliarSongsNeoForge {
         registrar.playToClient(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC,
                 (payload, context) -> OcarinaClient.onStatus(payload.status(), payload.guide()));
         registrar.playToClient(OpenBookPayload.TYPE, OpenBookPayload.CODEC, (payload, context) -> OcarinaClient.onOpenBook(payload.entries()));
+        registrar.playToClient(OcarinaEffectPayload.TYPE, OcarinaEffectPayload.CODEC, (payload, context) -> OcarinaClient.onEffect(payload.effect()));
         registrar.playToClient(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC, (payload, context) -> OcarinaClient.onClose());
     }
 }

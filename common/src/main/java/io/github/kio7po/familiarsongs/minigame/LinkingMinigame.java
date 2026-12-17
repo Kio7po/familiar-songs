@@ -7,6 +7,7 @@ import io.github.kio7po.familiarsongs.link.LinkStore;
 import io.github.kio7po.familiarsongs.link.Melody;
 import io.github.kio7po.familiarsongs.link.Note;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.OpenOcarinaPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ public final class LinkingMinigame {
         SESSIONS.put(player.getUUID(), new Session(entity.getUUID(), name, length, Util.getMillis()));
         Services.NETWORK.sendToPlayer(player,
                 new OpenOcarinaPayload(Component.translatable("familiarsongs.minigame.link", name), length));
+        // After the screen payload, as in SummonMinigame.start.
+        MinigameUtils.startPlaying(player);
     }
 
     public static boolean isPlaying(ServerPlayer player) {
@@ -86,13 +89,16 @@ public final class LinkingMinigame {
         } else {
             // Spec §6: the player can try again to match the first melody.
             sendStatus(player, session, Component.translatable("familiarsongs.minigame.link.mismatch"));
+            MinigameUtils.sendEffect(player, OcarinaEffectPayload.Effect.ERROR);
             MinigameUtils.playJingle(player, MinigameSounds.ERROR);
         }
     }
 
     /** The player closed the screen. */
     public static void onStopPlaying(ServerPlayer player) {
-        SESSIONS.remove(player.getUUID());
+        if (SESSIONS.remove(player.getUUID()) != null) {
+            MinigameUtils.stopPlaying(player);
+        }
     }
 
     /**
@@ -151,9 +157,11 @@ public final class LinkingMinigame {
 
     /** Both plays matched: link, checking every rule again ({@link LinkService#link}). */
     private static void link(ServerPlayer player, Session session) {
-        end(player);
+        SESSIONS.remove(player.getUUID());
         Entity entity = player.serverLevel().getEntity(session.entity);
         if (entity == null) {
+            MinigameUtils.sendEffect(player, OcarinaEffectPayload.Effect.ERROR);
+            MinigameUtils.closeScreen(player);
             player.displayClientMessage(Component.translatable("familiarsongs.minigame.link.out_of_reach", session.name), true);
             MinigameUtils.playJingle(player, MinigameSounds.ERROR);
             return;
@@ -167,11 +175,17 @@ public final class LinkingMinigame {
                     session.name, oldOwner.orElse(Component.empty()));
             default -> failureMessage(player, result, session.name, session.first);
         };
+        if (result.isSuccess()) {
+            FamiliarEffects.linked(entity, session.first);
+        }
+        MinigameUtils.sendEffect(player, result.isSuccess() ? OcarinaEffectPayload.Effect.SUCCESS : OcarinaEffectPayload.Effect.ERROR);
+        MinigameUtils.closeScreen(player);
         player.displayClientMessage(message, true);
         MinigameUtils.playJingle(player, result.isSuccess() ? MinigameSounds.SUCCESS : MinigameSounds.ERROR);
     }
 
     private static void cancel(ServerPlayer player, Session session) {
+        MinigameUtils.sendEffect(player, OcarinaEffectPayload.Effect.ERROR);
         end(player);
         player.displayClientMessage(Component.translatable("familiarsongs.minigame.link.out_of_reach", session.name), true);
         MinigameUtils.playJingle(player, MinigameSounds.ERROR);

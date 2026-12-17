@@ -21,10 +21,13 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Leashable;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -41,6 +44,8 @@ public final class SummonService {
     private static final int TICKET_DISTANCE = 1;
 
     private static final List<PendingSummon> PENDING = new ArrayList<>();
+    /** Ticks between two calls of a pending summon's {@code waiting} hook: a vanilla action-bar message stays fully visible for 40 ticks. */
+    public static final int WAITING_INTERVAL_TICKS = 40;
     /** Places other than the world where an entity can be stored; see {@link EntityHolderCheck}. */
     private static final List<EntityHolderCheck> HOLDER_CHECKS = new ArrayList<>(List.of(new ShoulderHolderCheck()));
     /** Entities with a summon in progress, to reject a second summon of the same entity. */
@@ -68,12 +73,26 @@ public final class SummonService {
         summon(player, target, SummonCheck.NONE, callback);
     }
 
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, SummonEffects, Consumer)} with no effects. */
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
+        summon(player, target, check, SummonEffects.NONE, callback);
+    }
+
+    /** Same as {@link #summon(ServerPlayer, UUID, SummonCheck, SummonEffects, Consumer, Consumer)} with no waiting hook. */
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, SummonEffects effects,
+                              Consumer<SummonResult> callback) {
+        summon(player, target, check, effects, p -> { }, callback);
+    }
+
     /**
      * Summons the entity with UUID {@code target} next to {@code player}.
-     * {@code check} runs on the loaded entity right before it is moved.
+     * {@code check} runs on the loaded entity right before it is moved; {@code effects} are shown once it has moved.
      * The callback is always called exactly once: immediately, or on a later tick if the entity's chunk must be loaded.
+     * In the second case {@code waiting} is called with the player when the wait starts, then every
+     * {@link #WAITING_INTERVAL_TICKS} ticks until the summon finishes; it is never called when the result is immediate.
      */
-    public static void summon(ServerPlayer player, UUID target, SummonCheck check, Consumer<SummonResult> callback) {
+    public static void summon(ServerPlayer player, UUID target, SummonCheck check, SummonEffects effects,
+                              Consumer<ServerPlayer> waiting, Consumer<SummonResult> callback) {
         if (!IN_PROGRESS.add(target)) {
             callback.accept(failure(SummonFailure.ALREADY_IN_PROGRESS));
             return;
@@ -86,7 +105,7 @@ public final class SummonService {
 
         Entity loaded = EntityTracker.findLoaded(server, target);
         if (loaded != null) {
-            done.accept(moveToPlayer(loaded, player, check));
+            done.accept(moveToPlayer(loaded, player, check, effects));
             return;
         }
         if (isHeldOutsideTheWorld(server, target)) {
@@ -111,7 +130,8 @@ public final class SummonService {
         ChunkPos chunk = new ChunkPos(location.pos());
         level.getChunkSource().addRegionTicket(TICKET, chunk, TICKET_DISTANCE, chunk);
         long deadline = Util.getMillis() + FsConfig.CHUNK_LOAD_TIMEOUT_SECONDS.get() * 1000L;
-        PENDING.add(new PendingSummon(player.getUUID(), target, check, level, chunk, deadline, done));
+        PENDING.add(new PendingSummon(player.getUUID(), target, check, effects, waiting, level, chunk, deadline, done));
+        waiting.accept(player);
     }
 
     /** Called at the end of each server tick: polls pending summons; finished ones release their ticket and report their result. */
@@ -134,7 +154,7 @@ public final class SummonService {
      * Moves a loaded entity to a free spot next to the player.
      * Only the entity travels: it leaves its vehicle and passengers behind, and its leash breaks.
      */
-    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check) {
+    static SummonResult moveToPlayer(Entity entity, ServerPlayer player, SummonCheck check, SummonEffects effects) {
         if (entity.isRemoved() || !entity.isAlive()) {
             return failure(SummonFailure.NOT_FOUND);
         }
@@ -162,8 +182,11 @@ public final class SummonService {
         }
 
         Vec3 pos = spot.get();
+        float facingPlayer = yawTowards(pos, player.position());
         UUID uuid = entity.getUUID();
-        boolean moved = entity.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), entity.getYRot(), entity.getXRot());
+        ServerLevel from = (ServerLevel) entity.level();
+        AABB box = entity.getBoundingBox();
+        boolean moved = entity.teleportTo(targetLevel, pos.x, pos.y, pos.z, Set.of(), facingPlayer, entity.getXRot());
         // A cross-dimension teleport replaces the Java object (same UUID), so look it up again.
         Entity arrived = targetLevel.getEntity(uuid);
         if (!moved || arrived == null || arrived.isRemoved()) {
@@ -173,11 +196,30 @@ public final class SummonService {
         // Same dimension: break the leash after the move, in the same tick, so the item drops next to the player.
         breakLeash(arrived);
         stopMotion(arrived);
+        faceTowards(arrived, facingPlayer);
         if (!crossDimension) {
             restartTracking(targetLevel, arrived);
         }
         TrackedEntityStore.get(player.server).updateIfTracked(uuid, TrackedEntity.of(arrived));
+        effects.departed(from, box);
+        effects.arrived(arrived);
         return SummonResult.SUCCESS;
+    }
+
+    /** The yaw of something at {@code from} looking at {@code to}, on the horizontal plane. */
+    private static float yawTowards(Vec3 from, Vec3 to) {
+        return (float) (Mth.atan2(to.z - from.z, to.x - from.x) * Mth.RAD_TO_DEG) - 90.0F;
+    }
+
+    /** Turns the entity's body and head to {@code yaw}: teleporting sets only the entity's rotation. */
+    private static void faceTowards(Entity entity, float yaw) {
+        entity.setYRot(yaw);
+        entity.setYHeadRot(yaw);
+        if (entity instanceof LivingEntity living) {
+            living.setYBodyRot(yaw);
+            living.yBodyRotO = yaw;
+            living.yHeadRotO = yaw;
+        }
     }
 
     /**
@@ -240,18 +282,23 @@ public final class SummonService {
         private final UUID player;
         private final UUID target;
         private final SummonCheck check;
+        private final SummonEffects effects;
+        private final Consumer<ServerPlayer> waiting;
         private final ServerLevel level;
         private final ChunkPos chunk;
         /** Real-time deadline ({@link Util#getMillis()}), so it behaves the same with /tick sprint. */
         private final long deadline;
         private final Consumer<SummonResult> callback;
         private boolean ticketReleased;
+        private int waitedTicks;
 
-        PendingSummon(UUID player, UUID target, SummonCheck check, ServerLevel level, ChunkPos chunk, long deadline,
-                      Consumer<SummonResult> callback) {
+        PendingSummon(UUID player, UUID target, SummonCheck check, SummonEffects effects, Consumer<ServerPlayer> waiting,
+                      ServerLevel level, ChunkPos chunk, long deadline, Consumer<SummonResult> callback) {
             this.player = player;
             this.target = target;
             this.check = check;
+            this.effects = effects;
+            this.waiting = waiting;
             this.level = level;
             this.chunk = chunk;
             this.deadline = deadline;
@@ -266,7 +313,7 @@ public final class SummonService {
             }
             Entity entity = EntityTracker.findLoaded(server, target);
             if (entity != null) {
-                return Optional.of(moveToPlayer(entity, p, check));
+                return Optional.of(moveToPlayer(entity, p, check, effects));
             }
             if (level.areEntitiesLoaded(chunk.toLong())) {
                 // The chunk's entities are loaded and the entity is not among them.
@@ -274,6 +321,9 @@ public final class SummonService {
             }
             if (Util.getMillis() >= deadline) {
                 return Optional.of(failure(SummonFailure.TIMEOUT));
+            }
+            if (++waitedTicks % WAITING_INTERVAL_TICKS == 0) {
+                waiting.accept(p);
             }
             return Optional.empty();
         }

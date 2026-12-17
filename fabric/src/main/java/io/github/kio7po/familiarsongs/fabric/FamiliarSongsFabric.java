@@ -6,9 +6,11 @@ import io.github.kio7po.familiarsongs.ServerEvents;
 import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
+import io.github.kio7po.familiarsongs.particle.FsParticles;
 import io.github.kio7po.familiarsongs.item.OcarinaEntityUse;
 import io.github.kio7po.familiarsongs.minigame.Minigames;
 import io.github.kio7po.familiarsongs.network.CloseOcarinaPayload;
+import io.github.kio7po.familiarsongs.network.OcarinaEffectPayload;
 import io.github.kio7po.familiarsongs.network.NotePlayedPayload;
 import io.github.kio7po.familiarsongs.network.OcarinaStatusPayload;
 import io.github.kio7po.familiarsongs.network.OpenBookPayload;
@@ -32,7 +34,7 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.fml.config.ModConfig;
 
 /**
- * Fabric entry point: registers the config (through Forge Config API Port), items and payloads,
+ * Fabric entry point: registers the config (through Forge Config API Port), items, particle types and payloads,
  * and forwards Fabric events to {@link ServerEvents}.
  */
 public final class FamiliarSongsFabric implements ModInitializer {
@@ -41,6 +43,7 @@ public final class FamiliarSongsFabric implements ModInitializer {
         NeoForgeConfigRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ModConfig.Type.SERVER, FsConfig.SPEC);
 
         FsItems.register((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
+        FsParticles.register((id, type) -> Registry.register(BuiltInRegistries.PARTICLE_TYPE, id, type));
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(entries -> {
             entries.accept(FsItems.ocarina());
             entries.accept(FsItems.unfiredOcarina());
@@ -52,6 +55,7 @@ public final class FamiliarSongsFabric implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(OpenOcarinaPayload.TYPE, OpenOcarinaPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OcarinaStatusPayload.TYPE, OcarinaStatusPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(CloseOcarinaPayload.TYPE, CloseOcarinaPayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(OcarinaEffectPayload.TYPE, OcarinaEffectPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenBookPayload.TYPE, OpenBookPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(NotePlayedPayload.TYPE, (payload, context) -> Minigames.onNote(context.player(), payload.note()));
         ServerPlayNetworking.registerGlobalReceiver(StopPlayingPayload.TYPE, (payload, context) -> Minigames.onStopPlaying(context.player()));

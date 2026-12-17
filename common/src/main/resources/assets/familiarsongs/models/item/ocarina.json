@@ -2,5 +2,8 @@
   "parent": "minecraft:item/generated",
   "textures": {
     "layer0": "familiarsongs:item/ocarina"
-  }
+  },
+  "overrides": [
+    { "predicate": { "familiarsongs:playing": 1 }, "model": "familiarsongs:item/ocarina_playing" }
+  ]
 }

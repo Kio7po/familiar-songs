@@ -74,7 +74,7 @@ public final class LinkingGameTests {
         ServerPlayer player = ocarinaPlayer(helper);
         Wolf wolf = ownWolf(helper, player);
 
-        helper.assertValueEqual(use(player, wolf), InteractionResult.SUCCESS, "ocarina takes the click");
+        helper.assertValueEqual(use(player, wolf), InteractionResult.CONSUME, "ocarina takes the click");
         helper.assertTrue(LinkingMinigame.isPlaying(player), "session started");
         play(player, MELODY);
         helper.assertTrue(LinkingMinigame.isPlaying(player), "waits for the second play");
@@ -108,7 +108,7 @@ public final class LinkingGameTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(FsItems.ocarina()));
         helper.assertValueEqual(OcarinaEntityUse.onUseEntity(player, InteractionHand.OFF_HAND, wolf),
-                InteractionResult.SUCCESS, "off-hand");
+                InteractionResult.CONSUME, "off-hand");
         helper.assertTrue(LinkingMinigame.isPlaying(player), "off-hand starts a session");
         stand.discard();
         removePlayer(player);
@@ -158,7 +158,7 @@ public final class LinkingGameTests {
         Wolf linkedWolf = ownWolf(helper, player);
         LinkService.link(player, linkedWolf, melody("111111"), false);
 
-        helper.assertValueEqual(use(player, othersWolf), InteractionResult.SUCCESS, "the click is taken, with a message");
+        helper.assertValueEqual(use(player, othersWolf), InteractionResult.CONSUME, "the click is taken, with a message");
         helper.assertFalse(Minigames.isPlaying(player), "not your pet");
         use(player, wildWolf);
         helper.assertFalse(Minigames.isPlaying(player), "no owner");

@@ -16,6 +16,9 @@
       "io.github.kio7po.familiarsongs.fabric.client.FamiliarSongsFabricClient"
     ]
   },
+  "mixins": [
+    "familiarsongs.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~${minecraft_version}",

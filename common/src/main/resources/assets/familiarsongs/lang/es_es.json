@@ -7,6 +7,7 @@
   "familiarsongs.summon.cannot_summon": "%s no puede ser invocado.",
   "familiarsongs.summon.in_progress": "%s ya está siendo invocado.",
   "familiarsongs.summon.timeout": "No se ha podido alcanzar a %s a tiempo.",
+  "familiarsongs.summon.waiting": "Invocando a %s…",
   "familiarsongs.summon.cancelled": "Se ha cancelado la invocación de %s.",
   "familiarsongs.command.track.ok": "Ahora se rastrea a %s (%s).",
   "familiarsongs.command.track.player": "No se puede rastrear a jugadores.",
