@@ -166,7 +166,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Flow
 1. Sneak + right-click with the ocarina, with no creature targeted: the server sends the player's links; the client opens the book. While sneaking, vanilla skips the block's own action, so sneak-clicking a chest opens the book too (vanilla behaviour, kept on purpose).
 2. Each page: the entity's name (custom name, or type), its type below if it has a custom name, a picture of it, where it was last seen (dimension, and coordinates if `book.showCoordinates`), the melody on a staff and the keys to press in order.
-3. The trash icon asks for confirmation (vanilla confirmation screen). On "Yes" the server removes the link (only the player's own: links are looked up by the player's UUID), shows "<name> has been unlinked." in the action bar and sends the book again, which opens on the same page.
+3. The trash icon asks for confirmation (vanilla confirmation screen). On "Yes" the server removes the link (only the player's own: links are looked up by the player's UUID), shows "<name> has been unlinked." in the action bar and sends the book again, which opens on the same page number (since increment 8, the link after the removed one if the index loses a page).
 
 ### Details
 - Picture: the client creates an entity of the stored type and loads the stored appearance into it, then draws it like the player in the inventory (it follows the mouse). If the type is unknown, not a living entity, or fails to load, the page has no picture. Links tracked before v0.6.0 have no appearance until the entity is next seen loaded: their picture is the type's default look.
@@ -178,7 +178,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Dimension names: our own translations for the three vanilla dimensions (1.21.1 has none); other dimensions show their id.
 - Removing a link does not require the ocarina in hand: the server only checks that the link is the player's.
 - A link whose entity has no tracking data is not shown (it should not happen: linking always tracks the entity).
-- Trash icon: placeholder sprites (`textures/gui/sprites/book/remove*.png`), to be replaced by the final ones.
+- Trash icon: sprites in `textures/gui/sprites/book/remove*.png` (hand-made since increment 6).
 
 ### Config
 - `book.showCoordinates`: true. If false the coordinates are not sent to clients at all.
@@ -241,6 +241,23 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Checked on screenshots, NeoForge only: the pose with slim and wide arms, with a chestplate, in a boat, in the off hand, for a left-handed player, and for a player who comes into view while playing. Not seen: the pose while gliding with an elytra, and the animation timing at real speed.
 - The summon wait message: the tests check when the waiting hook is called (not for an immediate result, once when the wait starts, not after the result), but not its 40-tick repetition, which depends on how long the chunk takes to load, nor the message on screen.
 
+## Increment 8 — book index
+
+- `client.MusicSheetBookScreen`: index pages first, then one page per link; the page indicator counts both. It splits the links into index pages by asking the layout how many fit in each page's area (the first index page has the "Index" title), and asks the layout for one widget per link. It also maps the configured style to its layout (`layoutFor`). Client only: the server sends the same pages as before.
+- `client.BookIndexLayout`: the layout of the index pages; it knows nothing of the screen, which gives it each link's name, page, picture and action (`Link`). `GridIndexLayout`: 3 × 3 cells of 38 × 37, 9 links per page (64 links, the configuration maximum, take 8 index pages); the hovered cell is shaded and its creature follows the mouse, the others are still and turned slightly sideways. `ListIndexLayout`: rows of 10, 11 on the first index page and 12 on the others (6 index pages for 64 links).
+- `client.BookDrawing`: the book's colours and the drawing helpers the screen and the layouts share (a creature's picture in a box, text cut with "…").
+- Links in both layouts are buttons (keyboard focus and narration as vanilla buttons, `client.PageTurnButton`), which play the page-turn sound. Names that do not fit end in "…".
+- Back to index: vanilla's `widget/page_backward` sprite (and its highlighted version) drawn with a quarter turn, 13×23, on the page indicator's line so it does not cover the link's name. No new texture.
+- Pages are rebuilt on each page change (`rebuildWidgets`), since the index links and the back button depend on the page.
+- `config.FsClientConfig`: client config (`ModConfig.Type.CLIENT`), `config/familiarsongs-client.toml`, `book.indexStyle` = `GRID` or `LIST`. Read when the book opens.
+
+### Limitations
+- The index draws names as plain text, so a custom name's colour or formatting (possible with commands, not with an anvil) shows only on the link's page.
+- Turning a page rebuilds the widgets, so keyboard focus goes back to the start of the page.
+
+### Not covered by automated tests
+- The whole index (game tests run no client). Checked in a headless client on both loaders, in both styles: index pages with 30 and 64 links, and scripted clicks (a link opens its page, the arrow goes back to the first page, the last link of the second index page). The clicks found an error in the list's page split (the first index page counted with the capacity of the others), fixed before the commit. A review of the change found that the empty book showed the trash button, and clicking it crashed; fixed, and the click on an empty book was checked before and after the fix. Not checked: switching the style through the file (the screenshots chose it in code), the arrow's highlighted sprite, keyboard navigation.
+
 ## Multi-loader (v0.3.0)
 
 ### Layout
@@ -267,6 +284,7 @@ It is a fixed list on purpose: its only users are the mod's own modules, and the
 
 ### Config
 - `FsConfig` (common) builds a `ModConfigSpec`. Fabric registers it through Forge Config API Port; NeoForge registers it natively (`ModContainer#registerConfig`). Both write `config/familiarsongs-server.toml`.
+- `FsClientConfig` (common): client config, registered the same way as `ModConfig.Type.CLIENT`; written to `config/familiarsongs-client.toml`. Not synced: each player has their own.
 - `common` compiles against Forge Config API Port's `forgeconfigapiport-common-neoforgeapi` artifact (NeoForge's config classes without a loader). Its own maven (`maven.fuzs.net`) was not reachable from the development environment, so it is taken from the author's GitHub mirror (`raw.githubusercontent.com/Fuzss/modresources/main/maven/`), suggested by the user.
 - That artifact's only class with Minecraft types (`TranslatableEnum`) uses Fabric's intermediary names, so `common` must not use it.
 

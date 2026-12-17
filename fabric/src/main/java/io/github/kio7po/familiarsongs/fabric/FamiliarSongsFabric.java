@@ -4,6 +4,7 @@ import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
 import io.github.kio7po.familiarsongs.book.MusicSheetBook;
+import io.github.kio7po.familiarsongs.config.FsClientConfig;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
 import io.github.kio7po.familiarsongs.particle.FsParticles;
@@ -34,13 +35,14 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.fml.config.ModConfig;
 
 /**
- * Fabric entry point: registers the config (through Forge Config API Port), items, particle types and payloads,
+ * Fabric entry point: registers the server and client configs (through Forge Config API Port), items, particle types and payloads,
  * and forwards Fabric events to {@link ServerEvents}.
  */
 public final class FamiliarSongsFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         NeoForgeConfigRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ModConfig.Type.SERVER, FsConfig.SPEC);
+        NeoForgeConfigRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ModConfig.Type.CLIENT, FsClientConfig.SPEC);
 
         FsItems.register((id, item) -> Registry.register(BuiltInRegistries.ITEM, id, item));
         FsParticles.register((id, type) -> Registry.register(BuiltInRegistries.PARTICLE_TYPE, id, type));
