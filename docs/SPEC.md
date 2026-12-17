@@ -100,6 +100,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
   - The keys to press, together with the note representation of each key.
   - Which mob the melody summons (custom name if it has one).
   - A button to remove the link (asks for confirmation).
+- An index at the start (one or more pages) lists every link with its page; clicking a link opens its page. Every page but the first has a button back to the first index page.
 - Works with the entities unloaded.
 
 ## 9. Cancellation
@@ -139,6 +140,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
   5. Music sheet book.
   6. Recipes and final assets.
   7. Effects: showing that a player is playing the ocarina (pose, note particles, ocarina screen animations).
+  8. Book index: index pages listing every link, and a button back to the index on every page.
 - Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
 
 ---
@@ -183,7 +185,8 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Ocarina screen**: each note is drawn as a button in the note's colour with its own symbol (Zelda style), and the staff starts with a clef. The book keeps small squares, in the same note colours: its staff is too small for the buttons (a reduced version may be tried later).
 
 ### Music sheet book
-- **One page per link**, with the vanilla book look (texture, page arrows), centered on the screen.
+- **Index pages first, then one page per link**, with the vanilla book look (texture, page arrows), centered on the screen. The index is shown even with a single link, so the book always works the same way. Each row shows only the link's name and its page number (cleaner than adding the melody); two unnamed creatures of the same type show the same name. A grid of models was considered instead of a list, to try if the list turns out hard to navigate.
+- **Back to index**: vanilla's page-turn arrow turned to point up, in the top-left corner of every page but the first.
 - Each page shows the entity's name (custom name, or type), a **faithful picture** of it (its stored look: variant, collar, baby...), **where it was last seen** (dimension; coordinates unless the server config turns them off) and its melody on a staff with the keys to press, as the reading player has them bound.
 - Removing a link: a **trash icon** (tooltip "Remove link"), then a confirmation screen.
 - No links: a single page saying how to link a pet.

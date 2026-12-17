@@ -47,6 +47,8 @@
   "familiarsongs.book.remove": "Eliminar vínculo",
   "familiarsongs.book.remove.title": "¿Eliminar el vínculo de %s?",
   "familiarsongs.book.remove.message": "Su melodía ya no lo invocará.",
+  "familiarsongs.book.index": "Índice",
+  "familiarsongs.book.to_index": "Volver al índice",
   "familiarsongs.dimension.minecraft.overworld": "Mundo superior",
   "familiarsongs.dimension.minecraft.the_nether": "El Nether",
   "familiarsongs.dimension.minecraft.the_end": "El End",

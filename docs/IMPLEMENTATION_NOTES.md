@@ -166,7 +166,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 ### Flow
 1. Sneak + right-click with the ocarina, with no creature targeted: the server sends the player's links; the client opens the book. While sneaking, vanilla skips the block's own action, so sneak-clicking a chest opens the book too (vanilla behaviour, kept on purpose).
 2. Each page: the entity's name (custom name, or type), its type below if it has a custom name, a picture of it, where it was last seen (dimension, and coordinates if `book.showCoordinates`), the melody on a staff and the keys to press in order.
-3. The trash icon asks for confirmation (vanilla confirmation screen). On "Yes" the server removes the link (only the player's own: links are looked up by the player's UUID), shows "<name> has been unlinked." in the action bar and sends the book again, which opens on the same page.
+3. The trash icon asks for confirmation (vanilla confirmation screen). On "Yes" the server removes the link (only the player's own: links are looked up by the player's UUID), shows "<name> has been unlinked." in the action bar and sends the book again, which opens on the same page number (since increment 8, the link after the removed one if the index loses a page).
 
 ### Details
 - Picture: the client creates an entity of the stored type and loads the stored appearance into it, then draws it like the player in the inventory (it follows the mouse). If the type is unknown, not a living entity, or fails to load, the page has no picture. Links tracked before v0.6.0 have no appearance until the entity is next seen loaded: their picture is the type's default look.
@@ -178,7 +178,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Dimension names: our own translations for the three vanilla dimensions (1.21.1 has none); other dimensions show their id.
 - Removing a link does not require the ocarina in hand: the server only checks that the link is the player's.
 - A link whose entity has no tracking data is not shown (it should not happen: linking always tracks the entity).
-- Trash icon: placeholder sprites (`textures/gui/sprites/book/remove*.png`), to be replaced by the final ones.
+- Trash icon: sprites in `textures/gui/sprites/book/remove*.png` (hand-made since increment 6).
 
 ### Config
 - `book.showCoordinates`: true. If false the coordinates are not sent to clients at all.
@@ -240,6 +240,16 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
 - Checked on screenshots, NeoForge only: the pose with slim and wide arms, with a chestplate, in a boat, in the off hand, for a left-handed player, and for a player who comes into view while playing. Not seen: the pose while gliding with an elytra, and the animation timing at real speed.
 - The summon wait message: the tests check when the waiting hook is called (not for an immediate result, once when the wait starts, not after the result), but not its 40-tick repetition, which depends on how long the chunk takes to load, nor the message on screen.
+
+## Increment 8 — book index
+
+- `client.MusicSheetBookScreen`: index pages first, then one page per link; the page indicator counts both. The first index page has 11 rows below its "Index" title, the others 12; 64 links (the configuration maximum) take 6 index pages. Client only: the server sends the same pages as before.
+- Index rows are buttons (keyboard focus and narration as vanilla buttons) that draw the name and the page number; names that do not fit end in "…". Clicking one plays the page-turn sound.
+- Back to index: vanilla's `widget/page_backward` sprite (and its highlighted version) drawn with a quarter turn, 13×23, on the page indicator's line so it does not cover the link's name. No new texture.
+- Pages are rebuilt on each page change (`rebuildWidgets`), since the index rows and the back button depend on the page.
+
+### Not covered by automated tests
+- The whole index (game tests run no client). Checked in a headless client on both loaders: index pages with 1, 30 and 64 links, a link page, and scripted clicks (a row opens its page, the arrow goes back to the first page, the last row of the second index page). Not checked: the arrow's highlighted sprite, keyboard navigation.
 
 ## Multi-loader (v0.3.0)
 
