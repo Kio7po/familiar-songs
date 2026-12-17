@@ -3,9 +3,11 @@ package io.github.kio7po.familiarsongs.client;
 import com.mojang.math.Axis;
 import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.book.BookEntry;
+import io.github.kio7po.familiarsongs.config.FsClientConfig;
 import io.github.kio7po.familiarsongs.link.Note;
 import io.github.kio7po.familiarsongs.network.RemoveLinkPayload;
 import io.github.kio7po.familiarsongs.platform.Services;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,10 +22,7 @@ import net.minecraft.client.gui.components.WidgetSprites;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.PageButton;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
@@ -32,7 +31,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -60,13 +58,10 @@ public class MusicSheetBookScreen extends Screen {
     private static final int PICTURE_HEIGHT = 32;
     private static final int MAX_NOTE_SPACING = 14;
     private static final int REMOVE_SIZE = 12;
-    private static final int INDEX_ROW_HEIGHT = 10;
-    /** Top of the first row on the first index page, below its title. */
-    private static final int INDEX_FIRST_ROWS_Y = TEXT_Y + 14;
-    /** Bottom of the last row: above the page arrows. */
+    /** Space taken by the title of the first index page. */
+    private static final int INDEX_TITLE_HEIGHT = 14;
+    /** Bottom of the index area: above the page arrows. */
     private static final int INDEX_BOTTOM = PAGE_BUTTONS_Y - 2;
-    private static final int FIRST_INDEX_ROWS = (INDEX_BOTTOM - INDEX_FIRST_ROWS_Y) / INDEX_ROW_HEIGHT;
-    private static final int INDEX_ROWS = (INDEX_BOTTOM - TEXT_Y) / INDEX_ROW_HEIGHT;
     /** The "back to index" button: vanilla's page-turn arrow (23 x 13) turned to point up. */
     private static final int TO_INDEX_WIDTH = 13;
     private static final int TO_INDEX_HEIGHT = 23;
@@ -74,9 +69,6 @@ public class MusicSheetBookScreen extends Screen {
     private static final ResourceLocation PAGE_ARROW = ResourceLocation.withDefaultNamespace("widget/page_backward");
     private static final ResourceLocation PAGE_ARROW_HIGHLIGHTED =
             ResourceLocation.withDefaultNamespace("widget/page_backward_highlighted");
-    private static final int LINK_HOVER_COLOR = 0xFF2A4BA8;
-    private static final int TEXT_COLOR = 0xFF000000;
-    private static final int SECONDARY_COLOR = 0xFF555555;
     private static final Staff STAFF = new Staff(5, 5, 5, 0xFF8B7355);
     private static final WidgetSprites REMOVE_SPRITES = new WidgetSprites(
             FamiliarSongs.id("book/remove"), FamiliarSongs.id("book/remove_highlighted"));
@@ -84,7 +76,9 @@ public class MusicSheetBookScreen extends Screen {
     private final List<BookEntry> entries;
     /** Picture of each link's entity (by its position in {@link #entries}), created on first use; an absent value means it cannot be drawn. */
     private final Map<Integer, Optional<LivingEntity>> pictures = new HashMap<>();
-    /** Index pages first, then one page per link. */
+    private final BookIndexLayout indexLayout;
+    /** Position in {@link #entries} of the first link of each index page. Index pages come first, then one page per link. */
+    private final List<Integer> indexStarts = new ArrayList<>();
     private final int indexPages;
     private int page;
     /** Top of the book texture on the screen. */
@@ -93,19 +87,39 @@ public class MusicSheetBookScreen extends Screen {
     private PageButton backButton;
     private ImageButton removeButton;
 
+    /** A book whose index uses the player's configured style. */
     public MusicSheetBookScreen(List<BookEntry> entries, int page) {
+        this(entries, page, layoutFor(FsClientConfig.INDEX_STYLE.get()));
+    }
+
+    private static BookIndexLayout layoutFor(FsClientConfig.IndexStyle style) {
+        return switch (style) {
+            case GRID -> GridIndexLayout.INSTANCE;
+            case LIST -> ListIndexLayout.INSTANCE;
+        };
+    }
+
+    MusicSheetBookScreen(List<BookEntry> entries, int page, BookIndexLayout indexLayout) {
         super(Component.translatable("item.familiarsongs.ocarina"));
         this.entries = List.copyOf(entries);
-        this.indexPages = indexPages(entries.size());
+        this.indexLayout = indexLayout;
+        int start = 0;
+        while (start < entries.size()) {
+            int capacity = indexLayout.capacity(TEXT_WIDTH, indexHeight(indexStarts.size()));
+            indexStarts.add(start);
+            start += capacity;
+        }
+        this.indexPages = indexStarts.size();
         this.page = Math.max(0, Math.min(page, pageCount() - 1));
     }
 
-    /** Index pages needed for this many links: none without links. */
-    static int indexPages(int links) {
-        if (links == 0) {
-            return 0;
-        }
-        return 1 + Math.max(0, (links - FIRST_INDEX_ROWS + INDEX_ROWS - 1) / INDEX_ROWS);
+    /** Top of the links on an index page: the first one has a title. */
+    private static int indexTop(int indexPage) {
+        return TEXT_Y + (indexPage == 0 ? INDEX_TITLE_HEIGHT : 0);
+    }
+
+    private static int indexHeight(int indexPage) {
+        return INDEX_BOTTOM - indexTop(indexPage);
     }
 
     private int pageCount() {
@@ -114,7 +128,7 @@ public class MusicSheetBookScreen extends Screen {
 
     /** The link shown on the current page, or -1 on an index page. */
     private int entryIndex() {
-        return page < indexPages ? -1 : page - indexPages;
+        return page < indexPages || entries.isEmpty() ? -1 : page - indexPages;
     }
 
     public int page() {
@@ -137,20 +151,21 @@ public class MusicSheetBookScreen extends Screen {
             toIndex.setTooltip(Tooltip.create(toIndex.getMessage()));
         }
         if (page < indexPages) {
-            addIndexRows(left + TEXT_X);
+            addIndexLinks(left + TEXT_X);
         }
         updateButtons();
     }
 
-    /** One clickable row per link listed on the current index page. */
-    private void addIndexRows(int x) {
-        int first = page == 0 ? 0 : FIRST_INDEX_ROWS + (page - 1) * INDEX_ROWS;
-        int rows = page == 0 ? FIRST_INDEX_ROWS : INDEX_ROWS;
-        int y = top + (page == 0 ? INDEX_FIRST_ROWS_Y : TEXT_Y);
-        for (int i = first; i < Math.min(entries.size(), first + rows); i++) {
+    /** One widget per link listed on the current index page, laid out by {@link #indexLayout}. */
+    private void addIndexLinks(int x) {
+        int first = indexStarts.get(page);
+        int end = page + 1 < indexPages ? indexStarts.get(page + 1) : entries.size();
+        for (int i = first; i < end; i++) {
+            int entryIndex = i;
             int target = indexPages + i;
-            addRenderableWidget(new IndexRow(x, y, entries.get(i).name(), target + 1, b -> goTo(target)));
-            y += INDEX_ROW_HEIGHT;
+            BookIndexLayout.Link link = new BookIndexLayout.Link(entries.get(i).name(), target + 1,
+                    () -> picture(entryIndex, entries.get(entryIndex)), b -> goTo(target));
+            addRenderableWidget(indexLayout.entry(link, i - first, x, top + indexTop(page), TEXT_WIDTH));
         }
     }
 
@@ -197,14 +212,14 @@ public class MusicSheetBookScreen extends Screen {
         int x = left() + TEXT_X;
         int y = top + TEXT_Y;
         if (entries.isEmpty()) {
-            drawWrapped(graphics, Component.translatable("familiarsongs.book.empty"), x, y, TEXT_COLOR);
+            drawWrapped(graphics, Component.translatable("familiarsongs.book.empty"), x, y, BookDrawing.TEXT_COLOR);
             return;
         }
         Component indicator = Component.translatable("book.pageIndicator", page + 1, pageCount());
-        graphics.drawString(font, indicator, left() + 148 - font.width(indicator), top + PAGE_INDICATOR_Y, TEXT_COLOR, false);
+        graphics.drawString(font, indicator, left() + 148 - font.width(indicator), top + PAGE_INDICATOR_Y, BookDrawing.TEXT_COLOR, false);
         if (page == 0) {
             graphics.drawString(font, Component.translatable("familiarsongs.book.index").withStyle(ChatFormatting.BOLD),
-                    x, y, TEXT_COLOR, false);
+                    x, y, BookDrawing.TEXT_COLOR, false);
         }
         int entryIndex = entryIndex();
         if (entryIndex < 0) {
@@ -213,11 +228,11 @@ public class MusicSheetBookScreen extends Screen {
 
         BookEntry entry = entries.get(entryIndex);
         FormattedText name = font.substrByWidth(entry.name(), TEXT_WIDTH - REMOVE_SIZE - 3);
-        graphics.drawString(font, Language.getInstance().getVisualOrder(name), x, y, TEXT_COLOR, false);
+        graphics.drawString(font, Language.getInstance().getVisualOrder(name), x, y, BookDrawing.TEXT_COLOR, false);
         y += 10;
         Component typeName = typeName(entry);
         if (!typeName.getString().equals(entry.name().getString())) {
-            graphics.drawString(font, typeName, x, y, SECONDARY_COLOR, false);
+            graphics.drawString(font, typeName, x, y, BookDrawing.SECONDARY_COLOR, false);
             y += 10;
         }
         int pictureTop = y;
@@ -225,24 +240,22 @@ public class MusicSheetBookScreen extends Screen {
         y += PICTURE_HEIGHT + 2;
 
         y = drawWrapped(graphics, Component.translatable("familiarsongs.book.last_seen", dimensionName(entry.dimension())),
-                x, y, SECONDARY_COLOR);
+                x, y, BookDrawing.SECONDARY_COLOR);
         if (entry.pos().isPresent()) {
             BlockPos pos = entry.pos().get();
             graphics.drawString(font, Component.translatable("familiarsongs.book.position", pos.getX(), pos.getY(), pos.getZ()),
-                    x, y, SECONDARY_COLOR, false);
+                    x, y, BookDrawing.SECONDARY_COLOR, false);
             y += 10;
         }
         y += 4;
         y = drawStaff(graphics, entry, x, y);
-        drawWrapped(graphics, keys(entry), x, y + 3, TEXT_COLOR);
+        drawWrapped(graphics, keys(entry), x, y + 3, BookDrawing.TEXT_COLOR);
     }
 
     private void renderPicture(GuiGraphics graphics, LivingEntity entity, int x, int top, int mouseX, int mouseY) {
-        float size = Math.max(entity.getBbHeight(), entity.getBbWidth());
-        int scale = Math.max(1, (int) (PICTURE_HEIGHT * 0.8F / size));
-        InventoryScreen.renderEntityInInventoryFollowsMouse(graphics, x, top, x + TEXT_WIDTH, top + PICTURE_HEIGHT,
-                scale, 0.0625F, mouseX, mouseY, entity);
+        BookDrawing.drawPicture(graphics, entity, x, top, x + TEXT_WIDTH, top + PICTURE_HEIGHT, mouseX, mouseY);
     }
+
 
     /** Draws the melody on a five-line staff (D5 at the bottom). Returns the y below it. */
     private int drawStaff(GuiGraphics graphics, BookEntry entry, int x, int y) {
@@ -309,45 +322,10 @@ public class MusicSheetBookScreen extends Screen {
         }
     }
 
-    /** A row of the index: the link's name and its page number; clicking it opens that page. */
-    private final class IndexRow extends Button {
-        private final int pageNumber;
-
-        IndexRow(int x, int y, Component name, int pageNumber, OnPress onPress) {
-            super(x, y, TEXT_WIDTH, INDEX_ROW_HEIGHT, name, onPress, DEFAULT_NARRATION);
-            this.pageNumber = pageNumber;
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int color = isHoveredOrFocused() ? LINK_HOVER_COLOR : TEXT_COLOR;
-            String number = Integer.toString(pageNumber);
-            int numberWidth = font.width(number);
-            // Plain text: the whole index is drawn in one colour.
-            String name = getMessage().getString();
-            int room = getWidth() - numberWidth - 6;
-            if (font.width(name) > room) {
-                name = font.plainSubstrByWidth(name, room - font.width("…")).stripTrailing() + "…";
-            }
-            Component shown = Component.literal(name);
-            if (isHoveredOrFocused()) {
-                shown = shown.copy().withStyle(ChatFormatting.UNDERLINE);
-            }
-            graphics.drawString(font, shown, getX(), getY() + 1, color, false);
-            graphics.drawString(font, number, getX() + getWidth() - numberWidth, getY() + 1, color, false);
-        }
-
-        @Override
-        public void playDownSound(SoundManager sounds) {
-            sounds.play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.0F));
-        }
-    }
-
     /** Back to the first index page: vanilla's page-turn arrow, turned to point up. */
-    private static final class ToIndexButton extends Button {
+    private static final class ToIndexButton extends PageTurnButton {
         ToIndexButton(int x, int y, OnPress onPress) {
-            super(x, y, TO_INDEX_WIDTH, TO_INDEX_HEIGHT, Component.translatable("familiarsongs.book.to_index"), onPress,
-                    DEFAULT_NARRATION);
+            super(x, y, TO_INDEX_WIDTH, TO_INDEX_HEIGHT, Component.translatable("familiarsongs.book.to_index"), onPress);
         }
 
         @Override
@@ -358,11 +336,6 @@ public class MusicSheetBookScreen extends Screen {
             graphics.pose().mulPose(Axis.ZP.rotationDegrees(90));
             graphics.blitSprite(isHoveredOrFocused() ? PAGE_ARROW_HIGHLIGHTED : PAGE_ARROW, 0, 0, TO_INDEX_HEIGHT, TO_INDEX_WIDTH);
             graphics.pose().popPose();
-        }
-
-        @Override
-        public void playDownSound(SoundManager sounds) {
-            sounds.play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.0F));
         }
     }
 }

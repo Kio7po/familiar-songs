@@ -4,6 +4,7 @@ import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.ServerEvents;
 import io.github.kio7po.familiarsongs.book.MusicSheetBook;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
+import io.github.kio7po.familiarsongs.config.FsClientConfig;
 import io.github.kio7po.familiarsongs.config.FsConfig;
 import io.github.kio7po.familiarsongs.item.FsItems;
 import io.github.kio7po.familiarsongs.particle.FsParticles;
@@ -41,13 +42,14 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * NeoForge entry point: registers the config (natively), items, particle types and payloads,
+ * NeoForge entry point: registers the server and client configs (natively), items, particle types and payloads,
  * and forwards NeoForge events to {@link ServerEvents}.
  */
 @Mod(FamiliarSongs.MOD_ID)
 public final class FamiliarSongsNeoForge {
     public FamiliarSongsNeoForge(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, FsConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, FsClientConfig.SPEC);
 
         modBus.addListener((RegisterEvent e) -> e.register(Registries.ITEM, helper -> FsItems.register(helper::register)));
         modBus.addListener((RegisterEvent e) -> e.register(Registries.PARTICLE_TYPE, helper -> FsParticles.register(helper::register)));

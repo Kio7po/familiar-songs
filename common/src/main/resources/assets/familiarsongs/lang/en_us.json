@@ -49,6 +49,7 @@
   "familiarsongs.book.remove.message": "Its melody will no longer summon it.",
   "familiarsongs.book.index": "Index",
   "familiarsongs.book.to_index": "Back to index",
+  "familiarsongs.book.index.entry": "%s (page %s)",
   "familiarsongs.dimension.minecraft.overworld": "Overworld",
   "familiarsongs.dimension.minecraft.the_nether": "Nether",
   "familiarsongs.dimension.minecraft.the_end": "The End",
