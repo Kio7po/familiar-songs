@@ -142,6 +142,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
   6. Recipes and final assets.
   7. Effects: showing that a player is playing the ocarina (pose, note particles, ocarina screen animations).
   8. Book index: index pages listing every link, and a button back to the index on every page.
+  9. Client test harness: client tests run in a real client, starting with the book index.
 - Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
 
 ---

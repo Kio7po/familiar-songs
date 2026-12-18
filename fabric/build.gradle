@@ -18,6 +18,7 @@ loom {
     mods {
         "${mod_id}" { sourceSet sourceSets.main }
         "${mod_id}_gametest" { sourceSet sourceSets.gametest }
+        "${mod_id}_clienttest" { sourceSet sourceSets.clienttest }
     }
     runs {
         client {
@@ -37,6 +38,13 @@ loom {
             vmArg '-Dfabric-api.gametest'
             vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get()}/junit.xml"
             runDir 'build/gametest'
+        }
+        clientTest {
+            client()
+            setConfigName('Fabric Client Test')
+            source sourceSets.clienttest
+            vmArg '-Dfamiliarsongs.clienttest=true'
+            runDir 'build/clienttest'
         }
     }
 }

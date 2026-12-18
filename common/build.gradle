@@ -13,6 +13,7 @@ dependencies {
     // ModConfigSpec and friends; provided at runtime by FCAP on Fabric and by NeoForge itself.
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${fcap_version}"
     gametestCompileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${fcap_version}"
+    clienttestCompileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${fcap_version}"
 }
 
 configurations {
@@ -20,6 +21,8 @@ configurations {
     commonResources { canBeResolved = false; canBeConsumed = true }
     commonGametestJava { canBeResolved = false; canBeConsumed = true }
     commonGametestResources { canBeResolved = false; canBeConsumed = true }
+    commonClienttestJava { canBeResolved = false; canBeConsumed = true }
+    commonClienttestResources { canBeResolved = false; canBeConsumed = true }
 }
 
 artifacts {
@@ -27,4 +30,6 @@ artifacts {
     commonResources sourceSets.main.resources.sourceDirectories.singleFile
     commonGametestJava sourceSets.gametest.java.sourceDirectories.singleFile
     commonGametestResources sourceSets.gametest.resources.sourceDirectories.singleFile
+    commonClienttestJava sourceSets.clienttest.java.sourceDirectories.singleFile
+    commonClienttestResources sourceSets.clienttest.resources.sourceDirectories.singleFile
 }

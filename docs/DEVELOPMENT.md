@@ -16,12 +16,13 @@ All workflows are in `.github/workflows/`. They only act on PRs from `develop` (
 |---|---|---|
 | `version-bump` | PR opened, reopened or pushed to | Fails if `mod_version` is not higher than `main`'s (compared with `sort -V`), or if the tag `v<mod_version>` already exists. |
 | `gametests` | PR opened, reopened or pushed to; pushes to `main` | Runs `:fabric:runGametest` and `:neoforge:runGameTestServer` in two parallel jobs (Java 21, Temurin). Both loaders exit with an error code when a test fails. |
+| `clienttests` | PR opened, reopened or pushed to; pushes to `main` | Runs the client tests of each loader (`tools/clienttest.sh fabric` and `neoforge`) in two parallel jobs, in a virtual display with software rendering. Uploads the report, the screenshots and the game log as an artifact. |
 | `tag-release` | PR merged | Creates the annotated tag `v<mod_version>` on the merge commit, message `v<mod_version> - <PR title>`, tagger `github-actions[bot]`. Fails if the tag already exists. |
 
 - A cold `gametests` run takes about 2.5 min per loader (measured on the first run, v0.4.0), mostly Minecraft download and Loom / NeoForm setup. The tests themselves take about 12 s.
 - The checks are not required status checks: a failing check does not block a merge. Making them required is a repository setting (rules for `main`), not part of the workflows.
 - `[skip ci]` is not used. A PR whose head commit carries it starts none of its `pull_request` workflows, including `tag-release` when it is merged (v0.6.0 was merged that way and its tag was created by hand).
-- Actions from their tool's own publisher or that are widely used are referenced by major version (currently all of them: `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`). Any other action is pinned to a full commit SHA.
+- Actions from their tool's own publisher or that are widely used are referenced by major version (currently all of them: `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6`, `actions/upload-artifact@v7`). Any other action is pinned to a full commit SHA.
 
 ### Decisions and rejected options
 - **Gradle cache through the run on `main`.** `setup-gradle` only writes its cache from the default branch, and a PR's caches are only visible to that PR. Running `gametests` on pushes to `main` (once per release) fills a cache that every PR can read. Rejected: letting PR runs write the cache (`cache-read-only: false`), since each new PR would still start cold, and the approach above is the one the `setup-gradle` docs are designed around.
@@ -36,3 +37,16 @@ All workflows are in `.github/workflows/`. They only act on PRs from `develop` (
 ```
 - Test worlds live in `fabric/build/gametest` and `neoforge/build/gametest` and are reused between runs.
 - How the tests are written and their pitfalls: see "Testing notes" in [IMPLEMENTATION_NOTES.md](IMPLEMENTATION_NOTES.md).
+
+```bash
+tools/clienttest.sh fabric
+tools/clienttest.sh neoforge
+```
+- Client tests need `xvfb-run` (or a real display: `./gradlew :<loader>:runClientTest`). Their game directory is `<loader>/build/clienttest`; each run deletes and recreates its world. The report is `clienttest-report.txt` there, screenshots are in its `screenshots` folder. Nothing of it is committed.
+
+## Client tests
+Tests that need a real client (screens, clicks, rendering), which game tests cannot cover.
+- The harness (`common/src/clienttest/.../clienttest/harness`) knows nothing of the mod, so it can be moved out later. The mod's tests are in `clienttest`, and each loader has a small test mod (`familiarsongs_clienttest`) that runs them on every client tick when `-Dfamiliarsongs.clienttest=true` is set (the `runClientTest` tasks set it).
+- A test is a named list of steps, run on consecutive ticks: `run` (an action or a check), `waitTicks`, `waitUntil`. A step that throws fails the test, and the next test runs. Each test has 1200 ticks.
+- Tests use the mod as a player's client would: public entry points (e.g. `OcarinaClient.onOpenBook`) and the screen's widgets, found by their text or type and clicked at their centre. Assertions check state (the page, the open screen, the widgets shown), not pixels; screenshots are for a person to look at.
+- A test should fail when the feature breaks: check it once with the bug put back. The first book tests missed a wrong page split (the clicked links still landed on the right pages) until the number of links shown on each index page was checked.

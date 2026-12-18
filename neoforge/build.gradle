@@ -22,9 +22,16 @@ neoForge {
             // Our generator's tests use the familiarsongs_gametest namespace (see FamiliarSongsGameTestsNeoForge).
             systemProperty('neoforge.enabledGameTestNamespaces', "${mod_id}_gametest")
         }
+        clientTest {
+            client()
+            sourceSet = sourceSets.clienttest
+            gameDirectory = file('build/clienttest')
+            systemProperty('familiarsongs.clienttest', 'true')
+        }
     }
     mods {
         "${mod_id}" { sourceSet sourceSets.main }
         "${mod_id}_gametest" { sourceSet sourceSets.gametest }
+        "${mod_id}_clienttest" { sourceSet sourceSets.clienttest }
     }
 }

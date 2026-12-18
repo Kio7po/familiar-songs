@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}_clienttest",
+  "version": "1.0.0",
+  "name": "Familiar Songs Client Tests",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "io.github.kio7po.familiarsongs.clienttest.fabric.FamiliarSongsClientTestsFabric"
+    ]
+  },
+  "depends": {
+    "${mod_id}": "*"
+  }
+}

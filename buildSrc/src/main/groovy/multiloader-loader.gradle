@@ -9,6 +9,8 @@ configurations {
     commonResources { canBeResolved = true }
     commonGametestJava { canBeResolved = true }
     commonGametestResources { canBeResolved = true }
+    commonClienttestJava { canBeResolved = true }
+    commonClienttestResources { canBeResolved = true }
 }
 
 dependencies {
@@ -17,6 +19,8 @@ dependencies {
     commonResources project(path: ':common', configuration: 'commonResources')
     commonGametestJava project(path: ':common', configuration: 'commonGametestJava')
     commonGametestResources project(path: ':common', configuration: 'commonGametestResources')
+    commonClienttestJava project(path: ':common', configuration: 'commonClienttestJava')
+    commonClienttestResources project(path: ':common', configuration: 'commonClienttestResources')
 }
 
 tasks.named('compileJava', JavaCompile) {
@@ -37,6 +41,16 @@ tasks.named('compileGametestJava', JavaCompile) {
 tasks.named('processGametestResources', ProcessResources) {
     dependsOn(configurations.commonGametestResources)
     from(configurations.commonGametestResources)
+}
+
+tasks.named('compileClienttestJava', JavaCompile) {
+    dependsOn(configurations.commonClienttestJava)
+    source(configurations.commonClienttestJava)
+}
+
+tasks.named('processClienttestResources', ProcessResources) {
+    dependsOn(configurations.commonClienttestResources)
+    from(configurations.commonClienttestResources)
 }
 
 tasks.named('sourcesJar', Jar) {
