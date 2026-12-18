@@ -110,6 +110,11 @@ public class OcarinaScreen extends Screen {
         this.attemptLength = attemptLength;
     }
 
+    /** Whether F1 has hidden the screen. */
+    public boolean isHidden() {
+        return hidden;
+    }
+
     /** The server's latest message for the player, and the notes to show as a guide (empty for none). */
     public void setStatus(Component status, List<Note> guide) {
         this.status = status;

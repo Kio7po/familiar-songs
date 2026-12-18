@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.inventory.PageButton;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import org.lwjgl.glfw.GLFW;
 
 /** The music sheet book's index (increment 8), in both styles. Page numbers are counted from 1, as the book shows them. */
 final class BookClientTests {
@@ -62,6 +64,8 @@ final class BookClientTests {
                 openBook("one link: the index is still shown", 1, IndexStyle.GRID)
                         .run(ctx -> assertEquals(1, page(ctx), "opening page"))
                         .run(ctx -> clickLink(ctx, "Pet 01", 2)),
+                openBook("keyboard: Tab reaches a link and Enter opens it", 30, IndexStyle.GRID)
+                        .run(BookClientTests::openLinkWithKeyboard),
                 openBook("empty book: no trash button and no page arrows", 0, IndexStyle.GRID)
                         .run(ctx -> assertTrue(ctx.widgets(ImageButton.class).isEmpty(), "the trash button is visible"))
                         .run(ctx -> assertTrue(ctx.widgets(PageButton.class).isEmpty(), "a page arrow is visible")));
@@ -77,6 +81,23 @@ final class BookClientTests {
                 })
                 .waitTicks(2)
                 .run(ctx -> ctx.screen(MusicSheetBookScreen.class));
+    }
+
+    /** Tabs to the first link of the index page, presses Enter, and checks that the link's page opened. */
+    private static void openLinkWithKeyboard(TestContext ctx) {
+        MusicSheetBookScreen screen = ctx.screen(MusicSheetBookScreen.class);
+        for (int i = 0; i < 20 && !isLink(screen.getFocused()); i++) {
+            ctx.pressKey(GLFW.GLFW_KEY_TAB);
+        }
+        assertTrue(isLink(screen.getFocused()), "Tab never reached a link");
+        String name = ((AbstractWidget) screen.getFocused()).getMessage().getString();
+        ctx.pressKey(GLFW.GLFW_KEY_ENTER);
+        // 30 links in the grid: 4 index pages, then link n on page 4 + n.
+        assertEquals(4 + Integer.parseInt(name.substring("Pet ".length())), page(ctx), "page opened by Enter on " + name);
+    }
+
+    private static boolean isLink(GuiEventListener listener) {
+        return listener instanceof AbstractWidget widget && widget.getMessage().getString().startsWith("Pet ");
     }
 
     /** Checks how many links the open index page shows. */

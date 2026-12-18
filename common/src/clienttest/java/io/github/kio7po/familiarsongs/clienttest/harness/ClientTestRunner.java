@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.registries.Registries;
@@ -139,6 +140,7 @@ public final class ClientTestRunner {
         LOGGER.info(result);
         context = null;
         minecraft.setScreen(null);
+        KeyMapping.releaseAll();
     }
 
     private void finish(Minecraft minecraft) {

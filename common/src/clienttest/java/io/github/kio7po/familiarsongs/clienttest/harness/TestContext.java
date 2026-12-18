@@ -1,7 +1,9 @@
 package io.github.kio7po.familiarsongs.clienttest.harness;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.Objects;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -68,6 +70,36 @@ public final class TestContext {
         double y = widget.getY() + widget.getHeight() / 2.0;
         screen.mouseClicked(x, y, 0);
         screen.mouseReleased(x, y, 0);
+    }
+
+    /** Presses and releases a key in the open screen, as typing it would (without the character it types). */
+    public void pressKey(int keyCode) {
+        Screen screen = Objects.requireNonNull(minecraft.screen, "no screen open");
+        screen.keyPressed(keyCode, 0, 0);
+        screen.keyReleased(keyCode, 0, 0);
+    }
+
+    /** Presses and releases the keyboard key a key mapping is bound to, in the open screen. */
+    public void pressKey(KeyMapping mapping) {
+        pressKey(keyOf(mapping).getValue());
+    }
+
+    /**
+     * Clicks a key mapping in the game (no screen open), e.g. the use key for a right-click: the game handles it on
+     * its next tick, as a real click.
+     */
+    public void click(KeyMapping mapping) {
+        KeyMapping.click(keyOf(mapping));
+    }
+
+    /** Holds a key mapping down, or lets it go (e.g. sneak). The runner releases every key mapping after each test. */
+    public void hold(KeyMapping mapping, boolean down) {
+        mapping.setDown(down);
+    }
+
+    /** The key a mapping is bound to. KeyMapping has no public getter for it; its saved name is public. */
+    private static InputConstants.Key keyOf(KeyMapping mapping) {
+        return InputConstants.getKey(mapping.saveString());
     }
 
     /** Saves a screenshot in the game directory's {@code screenshots} folder. */

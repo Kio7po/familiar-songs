@@ -2,8 +2,10 @@ package io.github.kio7po.familiarsongs.clienttest.harness;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.server.MinecraftServer;
 
 /**
  * A client test: a named list of steps, run one after another on the client's ticks.
@@ -40,6 +42,26 @@ public final class ClientTest {
     /** Waits until the condition holds; the test times out if it never does. */
     public ClientTest waitUntil(String what, Predicate<TestContext> condition) {
         steps.add(new Step("wait until " + what, condition::test));
+        return this;
+    }
+
+    /** Runs an action on the integrated server's thread and waits until it has run. */
+    public ClientTest onServer(Consumer<MinecraftServer> action) {
+        CompletableFuture<?>[] done = {null};
+        steps.add(new Step("run on the server", ctx -> {
+            if (done[0] == null) {
+                MinecraftServer server = ctx.minecraft().getSingleplayerServer();
+                if (server == null) {
+                    throw new AssertionError("no integrated server");
+                }
+                done[0] = server.submit(() -> action.accept(server));
+            }
+            if (!done[0].isDone()) {
+                return false;
+            }
+            done[0].join();
+            return true;
+        }));
         return this;
     }
 
