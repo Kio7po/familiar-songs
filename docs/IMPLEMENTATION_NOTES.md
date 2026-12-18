@@ -256,7 +256,19 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Turning a page rebuilds the widgets, so keyboard focus goes back to the start of the page.
 
 ### Not covered by automated tests
+- Since increment 9, the client tests cover the index clicks in both styles, the number of links per index page, a single link and the empty book.
 - The whole index (game tests run no client). Checked in a headless client on both loaders, in both styles: index pages with 30 and 64 links, and scripted clicks (a link opens its page, the arrow goes back to the first page, the last link of the second index page). The clicks found an error in the list's page split (the first index page counted with the capacity of the others), fixed before the commit. A review of the change found that the empty book showed the trash button, and clicking it crashed; fixed, and the click on an empty book was checked before and after the fix. Not checked: switching the style through the file (the screenshots chose it in code), the arrow's highlighted sprite, keyboard navigation.
+
+## Increment 9 — client tests
+
+- Source set `clienttest` (all modules), compiled into each loader like `gametest` and never into the mod's jar. Run tasks: `:fabric:runClientTest` (Loom) and `:neoforge:runClientTest` (ModDevGradle), game directory `build/clienttest`.
+- `clienttest.harness.ClientTestRunner`: waits until the game has loaded, turns off the accessibility onboarding screen and pause on lost focus, deletes the previous `clienttest` world and creates a flat creative one (seed 0), lets it settle for 20 ticks, then runs the tests. If the world has not opened within 6000 ticks (about 5 minutes, deliberately loose), the run fails with "startup" in the report; checked on NeoForge with the limit lowered. At the end it writes `clienttest-report.txt` and closes the game (`Minecraft.stop`) if every test passed; otherwise it stops the process with exit code 1 (`Runtime.halt`, after flushing the log), so the Gradle task fails. Checked on both loaders, both ways.
+- The book tests open the book with made-up links ("Pet 01"…, default look) through `OcarinaClient.onOpenBook`, and set the index style through `FsClientConfig`. They need no server data.
+- Clicks go through `Screen.mouseClicked` / `mouseReleased` at the widget's centre, so they follow the same path as a real click; mouse movement (hover) is not simulated.
+
+### Not covered
+- The CI job is new; whether software rendering is reliable on GitHub's runners is seen on its first runs.
+- Hover, keyboard input and real timing are not simulated.
 
 ## Multi-loader (v0.3.0)
 
