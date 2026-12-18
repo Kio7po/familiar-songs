@@ -237,7 +237,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 
 ### Not covered by automated tests
 - The pose, the particles and the screen animations (checked on screenshots: both loaders for the pose and the linking notes). The tests check that the player is shown playing during each minigame until its definitive end, the off-hand ocarina, that clicking a creature to link returns `CONSUME`, and that the summon effects are called with the old position and the moved entity, and not on a failed summon.
-- The no-swing result of the right-click summon on the client: game tests run no client. Checked once in the headless client (summon: no swing; book: swing).
+- The no-swing result of the right-click summon on the client: game tests run no client. Covered by the client tests since increment 10.
 - Checked on screenshots, NeoForge only: the pose with slim and wide arms, with a chestplate, in a boat, in the off hand, for a left-handed player, and for a player who comes into view while playing. Not seen: the pose while gliding with an elytra, and the animation timing at real speed.
 - The summon wait message: the tests check when the waiting hook is called (not for an immediate result, once when the wait starts, not after the result), but not its 40-tick repetition, which depends on how long the chunk takes to load, nor the message on screen.
 
@@ -256,7 +256,7 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - Turning a page rebuilds the widgets, so keyboard focus goes back to the start of the page.
 
 ### Not covered by automated tests
-- Since increment 9, the client tests cover the index clicks in both styles, the number of links per index page, a single link and the empty book.
+- Since increment 9, the client tests cover the index clicks in both styles, the number of links per index page, a single link and the empty book, and since increment 10 keyboard use (Tab and Enter).
 - The whole index (game tests run no client). Checked in a headless client on both loaders, in both styles: index pages with 30 and 64 links, and scripted clicks (a link opens its page, the arrow goes back to the first page, the last link of the second index page). The clicks found an error in the list's page split (the first index page counted with the capacity of the others), fixed before the commit. A review of the change found that the empty book showed the trash button, and clicking it crashed; fixed, and the click on an empty book was checked before and after the fix. Not checked: switching the style through the file (the screenshots chose it in code), the arrow's highlighted sprite, keyboard navigation.
 
 ## Increment 9 — client tests
@@ -268,7 +268,28 @@ Decisions taken by Claude without explicit instructions are marked as such until
 
 ### Not covered
 - The CI job is new; whether software rendering is reliable on GitHub's runners is seen on its first runs.
-- Hover, keyboard input and real timing are not simulated.
+- Hover is not simulated. Keyboard input goes through the screen's or the key mapping's handlers, not GLFW (see increment 10).
+
+## Increment 10 — client tests for manual checks
+
+- `OcarinaClientTests`, with the player holding only an ocarina:
+  - the right-click summon opens the ocarina screen without swinging the arm;
+  - sneak + right-click opens the book and swings the arm;
+  - a wrong melody (6 notes) closes the ocarina screen after its error animation (350 ms) and well before the inactivity timeout;
+  - F1 hides the ocarina screen and shows it again.
+- `BookClientTests`: Tab reaches an index link and Enter opens its page.
+- Harness additions:
+  - `ClientTest.onServer` runs an action on the integrated server and waits for it;
+  - `TestContext.pressKey` sends a key to the open screen;
+  - `TestContext.click(KeyMapping)` clicks a key mapping in the game (handled on the next tick, as a real click);
+  - `TestContext.hold` holds a key mapping down;
+  - the runner releases every key mapping after each test.
+- `OcarinaScreen.isHidden()`: a getter added so the F1 test can read the state.
+- Each new test was checked by putting its bug back (swing on the summon and none on the book, no wait for the animation, no F1, links ignoring Enter): each failed.
+
+### Not covered
+- A key still held down when a minigame ends: the game reads the physical key state from GLFW, which the harness does not change.
+- The arm swing of sneak + right-click on a creature (covered by the game test's `CONSUME` check).
 
 ## Multi-loader (v0.3.0)
 
