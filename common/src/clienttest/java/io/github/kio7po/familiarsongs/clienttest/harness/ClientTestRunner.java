@@ -24,7 +24,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Runs client tests in a real client. The loader calls {@link #tick} at the end of every client tick.
  * <p>
- * It skips the first-launch screens, creates a fresh flat creative world, runs the tests one after another,
+ * It skips the first-launch screens, creates a fresh flat creative world (or fails the run if that takes more than
+ * {@link #STARTUP_TIMEOUT_TICKS}), runs the tests one after another,
  * logs a summary and writes it to {@code clienttest-report.txt} in the game directory. Then it closes the game
  * normally if every test passed, or stops the process with exit code 1 if any failed, so the launching task fails.
  */
@@ -33,6 +34,8 @@ public final class ClientTestRunner {
     private static final String WORLD = "clienttest";
     /** Ticks a test may take before it fails as timed out. */
     private static final int TEST_TIMEOUT_TICKS = 1200;
+    /** Ticks the game may take to load and open the test world (loose: about 5 minutes) before the run fails. */
+    static final int STARTUP_TIMEOUT_TICKS = 6000;
     /** Ticks to let the world settle after it opens. */
     private static final int SETTLE_TICKS = 20;
 
@@ -42,6 +45,7 @@ public final class ClientTestRunner {
     private final List<String> results = new ArrayList<>();
     private Phase phase = Phase.STARTING;
     private int settleTicks;
+    private int startupTicks;
     private int testIndex = -1;
     private TestContext context;
     private int stepIndex;
@@ -53,6 +57,14 @@ public final class ClientTestRunner {
     }
 
     public void tick(Minecraft minecraft) {
+        if (phase != Phase.RUNNING && phase != Phase.DONE && ++startupTicks > STARTUP_TIMEOUT_TICKS) {
+            failed++;
+            String result = "FAIL startup: the test world did not open within " + STARTUP_TIMEOUT_TICKS + " ticks (" + phase + ")";
+            LOGGER.error(result);
+            results.add(result);
+            finish(minecraft);
+            return;
+        }
         switch (phase) {
             case STARTING -> start(minecraft);
             case OPENING_WORLD -> {
@@ -131,7 +143,8 @@ public final class ClientTestRunner {
 
     private void finish(Minecraft minecraft) {
         phase = Phase.DONE;
-        String summary = (tests.size() - failed) + " of " + tests.size() + " client tests passed";
+        String summary = testIndex < 0 ? "No client test ran"
+                : (tests.size() - failed) + " of " + tests.size() + " client tests passed";
         List<String> report = new ArrayList<>(results);
         report.add(summary);
         try {
