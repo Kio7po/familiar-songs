@@ -20,10 +20,11 @@ public final class FsClientConfig {
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
-        b.push("book");
+        b.translation(FsConfig.key("book")).push("book");
         INDEX_STYLE = b
                 .comment("How the music sheet book's index shows the links: GRID (a picture and the name of each creature)",
                         "or LIST (the name and page number of each link, more links per page).")
+                .translation(FsConfig.key("indexStyle"))
                 .defineEnum("indexStyle", IndexStyle.GRID);
         b.pop();
         SPEC = b.build();

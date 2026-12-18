@@ -291,6 +291,13 @@ Decisions taken by Claude without explicit instructions are marked as such until
 - A key still held down when a minigame ends: the game reads the physical key state from GLFW, which the harness does not change.
 - The arm swing of sneak + right-click on a creature (covered by the game test's `CONSUME` check).
 
+## Increment 11 — config screen
+
+- See Multi-loader, Config.
+- Client test (`ConfigClientTests`): opens the screen the way the loader's mod list does (NeoForge: `IConfigScreenFactory.getForMod`; Fabric: Mod Menu's `ModMenu.getConfigScreen`, outside its API package), and checks the title and that both the client and the server settings can be edited in a singleplayer world. Checked to fail without the registration, on both loaders. Fabric's client tests compile against Mod Menu (`modClienttestCompileOnly`, through `loom.createRemapConfigurations`).
+- Harness: `TestContext.widgets()` also returns the widgets inside containers (e.g. a list's entries).
+- Checked once in a temporary test, NeoForge only: each section's screen shows its translated option names, with tooltips.
+
 ## Multi-loader (v0.3.0)
 
 ### Layout
@@ -320,6 +327,8 @@ It is a fixed list on purpose: its only users are the mod's own modules, and the
 - `FsClientConfig` (common): client config, registered the same way as `ModConfig.Type.CLIENT`; written to `config/familiarsongs-client.toml`. Not synced: each player has their own.
 - `common` compiles against Forge Config API Port's `forgeconfigapiport-common-neoforgeapi` artifact (NeoForge's config classes without a loader). Its own maven (`maven.fuzs.net`) was not reachable from the development environment, so it is taken from the author's GitHub mirror (`raw.githubusercontent.com/Fuzss/modresources/main/maven/`), suggested by the user.
 - That artifact's only class with Minecraft types (`TranslatableEnum`) uses Fabric's intermediary names, so `common` must not use it.
+- Config screen: NeoForge's `ConfigurationScreen`, built from the config specs. NeoForge registers it as the mod's `IConfigScreenFactory` (client entry point). Fabric registers it with Forge Config API Port's `ConfigScreenFactoryRegistry`; Forge Config API Port gives it to Mod Menu through its own `modmenu` entrypoint, so the mod has no Mod Menu dependency. Mod Menu is added to Fabric's development runs only (`modLocalRuntime`).
+- Every option and section has a translation key, `familiarsongs.configuration.<name>` (`FsConfig.key`); the tooltips are the options' comments. Labels longer than about 28 characters are cut off by the screen (seen on a screenshot); the Spanish ones were only checked by length. Enum values are shown as their names: translating them needs Forge Config API Port's `TranslatableEnum`, which `common` cannot use.
 
 ### Game tests
 - The tests are in `common` and use only vanilla's game test API. They run on both loaders: `./gradlew :fabric:runGametest` and `./gradlew :neoforge:runGameTestServer` (each with its own world in `<loader>/build/gametest`).

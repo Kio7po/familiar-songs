@@ -144,6 +144,7 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
   8. Book index: index pages listing every link, and a button back to the index on every page.
   9. Client test harness: client tests run in a real client, starting with the book index.
   10. Client tests for the checks done by hand so far: the arm swing, the ocarina screen and keyboard use of the book.
+  11. Config screen in NeoForge's mod list and in Mod Menu.
 - Easier tasks are delegated to cheaper models (Sonnet or Opus depending on the task).
 
 ---
@@ -190,7 +191,6 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 ### Music sheet book
 - **Index pages first, then one page per link**, with the vanilla book look (texture, page arrows), centered on the screen. The index is shown even with a single link, so the book always works the same way.
 - **Index style**: a **grid** by default: 3 × 3 cells per page, each with the creature's picture (its stored look) and its name; the tooltip gives the full name and the page. Similar creatures are told apart by their look, which is easier for the eye than a list of names (chosen after comparing both). A client config option (`indexStyle`) switches to the **list**: one line per link with its name and page number, more links per page. Only names are shown, not melodies (cleaner).
-- Future: a config screen in NeoForge's mod list and in Mod Menu (Fabric).
 - **Back to index**: vanilla's page-turn arrow turned to point up, in the top-left corner of every page but the first.
 - Each page shows the entity's name (custom name, or type), a **faithful picture** of it (its stored look: variant, collar, baby...), **where it was last seen** (dimension; coordinates unless the server config turns them off) and its melody on a staff with the keys to press, as the reading player has them bound.
 - Removing a link: a **trash icon** (tooltip "Remove link"), then a confirmation screen.
@@ -221,6 +221,9 @@ Five notes, the same ones as the Zelda ocarina. Reference mapping given by the u
 - **Unfired ocarina**: stack size 1, next to the ocarina in the creative tab. Furnace: 200 ticks, 0.3 experience (vanilla brick's values). Both recipes unlock in the recipe book like vanilla's (crafting when the player has a clay ball, furnace when they have an unfired ocarina). The crafting shape also works mirrored.
 - Textures: placeholder textures may be made with Claude; final ones are hand made by the user. The mod icon is the ocarina texture with transparent padding.
 - Messages in the **action bar**. Languages: **English and Spanish**.
+
+### Config
+- **Config screen**: NeoForge's generic config screen, in NeoForge's mod list and in Mod Menu (Fabric, through Forge Config API Port). Index style values are shown as their raw names (GRID, LIST).
 
 ### Technical
 - Mappings: **Mojang official** mappings (if viable with Loom for 1.21.1).

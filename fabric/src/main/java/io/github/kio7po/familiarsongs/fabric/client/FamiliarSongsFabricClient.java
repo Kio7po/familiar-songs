@@ -1,5 +1,7 @@
 package io.github.kio7po.familiarsongs.fabric.client;
 
+import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.client.ConfigScreenFactoryRegistry;
+import io.github.kio7po.familiarsongs.FamiliarSongs;
 import io.github.kio7po.familiarsongs.client.FamiliarNoteParticle;
 import io.github.kio7po.familiarsongs.client.FsKeyMappings;
 import io.github.kio7po.familiarsongs.client.OcarinaClient;
@@ -16,11 +18,13 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.client.model.FabricModelPredicateProviderRegistry;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 
-/** Fabric client entry point: key mappings, the ocarina's playing model property, the particle providers and the client side of the ocarina payloads. */
+/** Fabric client entry point: the config screen (shown by Mod Menu, through Forge Config API Port), key mappings, the ocarina's playing model property, the particle providers and the client side of the ocarina payloads. */
 public final class FamiliarSongsFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ConfigScreenFactoryRegistry.INSTANCE.register(FamiliarSongs.MOD_ID, ConfigurationScreen::new);
         FsKeyMappings.all().forEach(KeyBindingHelper::registerKeyBinding);
         FabricModelPredicateProviderRegistry.register(FsItems.ocarina(), OcarinaPose.PLAYING_PROPERTY, OcarinaPose::playingProperty);
         ParticleFactoryRegistry.getInstance().register(FsParticles.familiarNote(), FamiliarNoteParticle.Provider::new);

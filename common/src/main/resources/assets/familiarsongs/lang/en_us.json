@@ -58,5 +58,21 @@
   "key.familiarsongs.note.f5": "Ocarina: F",
   "key.familiarsongs.note.a5": "Ocarina: A",
   "key.familiarsongs.note.b5": "Ocarina: B",
-  "key.familiarsongs.note.d6": "Ocarina: D (high)"
+  "key.familiarsongs.note.d6": "Ocarina: D (high)",
+  "familiarsongs.configuration.links": "Links",
+  "familiarsongs.configuration.summon": "Summon",
+  "familiarsongs.configuration.minigame": "Minigame",
+  "familiarsongs.configuration.book": "Music sheet book",
+  "familiarsongs.configuration.maxLinks": "Max links",
+  "familiarsongs.configuration.melodyLength": "Melody length",
+  "familiarsongs.configuration.searchRadius": "Search radius",
+  "familiarsongs.configuration.requireSolidGround": "Require solid ground",
+  "familiarsongs.configuration.allowCrossDimension": "Summon across dimensions",
+  "familiarsongs.configuration.chunkLoadTimeoutSeconds": "Chunk load timeout (seconds)",
+  "familiarsongs.configuration.cooldownTicks": "Cooldown (ticks)",
+  "familiarsongs.configuration.noteDelayMillis": "Note delay (milliseconds)",
+  "familiarsongs.configuration.inactivityTimeoutSeconds": "Inactivity timeout (seconds)",
+  "familiarsongs.configuration.showFirstMelody": "Show the first melody",
+  "familiarsongs.configuration.showCoordinates": "Show coordinates",
+  "familiarsongs.configuration.indexStyle": "Index style"
 }

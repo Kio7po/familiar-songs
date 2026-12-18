@@ -1,12 +1,15 @@
 package io.github.kio7po.familiarsongs.clienttest.harness;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 
 /** What a test step can do: look at the open screen, click its widgets, take screenshots, and assert. */
@@ -37,16 +40,31 @@ public final class TestContext {
         minecraft.setScreen(null);
     }
 
-    /** The visible widgets of the open screen, in the order the screen added them. */
+    /**
+     * The visible widgets of the open screen, in the order the screen added them, including those inside containers
+     * (e.g. the buttons in a list's entries), each after its container.
+     */
     public List<AbstractWidget> widgets() {
         Screen screen = minecraft.screen;
-        if (screen == null) {
-            return List.of();
+        List<AbstractWidget> found = new ArrayList<>();
+        if (screen != null) {
+            collectWidgets(screen.children(), found);
         }
-        return screen.children().stream()
-                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
-                .filter(w -> w.visible)
-                .toList();
+        return found;
+    }
+
+    private static void collectWidgets(List<? extends GuiEventListener> listeners, List<AbstractWidget> found) {
+        for (GuiEventListener listener : listeners) {
+            if (listener instanceof AbstractWidget widget) {
+                if (!widget.visible) {
+                    continue;
+                }
+                found.add(widget);
+            }
+            if (listener instanceof ContainerEventHandler container) {
+                collectWidgets(container.children(), found);
+            }
+        }
     }
 
     /** The only visible widget whose message is this text. */

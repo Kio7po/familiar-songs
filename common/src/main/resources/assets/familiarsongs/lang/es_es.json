@@ -58,5 +58,21 @@
   "key.familiarsongs.note.f5": "Ocarina: Fa",
   "key.familiarsongs.note.a5": "Ocarina: La",
   "key.familiarsongs.note.b5": "Ocarina: Si",
-  "key.familiarsongs.note.d6": "Ocarina: Re (agudo)"
+  "key.familiarsongs.note.d6": "Ocarina: Re (agudo)",
+  "familiarsongs.configuration.links": "Vínculos",
+  "familiarsongs.configuration.summon": "Invocación",
+  "familiarsongs.configuration.minigame": "Minijuego",
+  "familiarsongs.configuration.book": "Libro de partituras",
+  "familiarsongs.configuration.maxLinks": "Máximo de vínculos",
+  "familiarsongs.configuration.melodyLength": "Longitud de la melodía",
+  "familiarsongs.configuration.searchRadius": "Radio de búsqueda",
+  "familiarsongs.configuration.requireSolidGround": "Requerir suelo sólido",
+  "familiarsongs.configuration.allowCrossDimension": "Invocar entre dimensiones",
+  "familiarsongs.configuration.chunkLoadTimeoutSeconds": "Espera del chunk (segundos)",
+  "familiarsongs.configuration.cooldownTicks": "Enfriamiento (ticks)",
+  "familiarsongs.configuration.noteDelayMillis": "Pausa tras nota (ms)",
+  "familiarsongs.configuration.inactivityTimeoutSeconds": "Inactividad máx. (segundos)",
+  "familiarsongs.configuration.showFirstMelody": "Mostrar la primera melodía",
+  "familiarsongs.configuration.showCoordinates": "Mostrar coordenadas",
+  "familiarsongs.configuration.indexStyle": "Estilo del índice"
 }
