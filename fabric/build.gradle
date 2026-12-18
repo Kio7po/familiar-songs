@@ -3,6 +3,9 @@ plugins {
     id 'fabric-loom'
 }
 
+// modClienttestCompileOnly and friends, for mods only the client tests use.
+loom.createRemapConfigurations(sourceSets.clienttest)
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -12,6 +15,10 @@ dependencies {
     // Night Config is bundled inside the FCAP jar on release, but the Modrinth maven exposes no transitive dependencies.
     implementation "com.electronwill.night-config:core:${nightconfig_version}"
     implementation "com.electronwill.night-config:toml:${nightconfig_version}"
+    // Development runs only (not a dependency of the mod): shows the config screen's button in the mod list.
+    modLocalRuntime "maven.modrinth:modmenu:${modmenu_version}"
+    // The client tests open the config screen the way Mod Menu's list does.
+    modClienttestCompileOnly "maven.modrinth:modmenu:${modmenu_version}"
 }
 
 loom {
